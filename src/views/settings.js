@@ -17,7 +17,7 @@ export function settingsView(view) {
   let models = ai.model ? [ai.model] : [];
 
   view.innerHTML = `
-    <div class="section-title">本地 AI</div>
+    <div class="set-cols"><div class="set-sec"><div class="section-title">本地 AI</div>
     <div class="card">
       ${ai.verifiedAt ? `<div class="status-line ok" style="flex-direction:column;align-items:flex-start;gap:2px"><span style="word-break:break-all">● 使用中：${esc(ai.model)}</span><span class="muted small" style="word-break:break-all">${esc(ai.baseUrl)}</span></div>` : '<div class="status-line info">支援 OpenAI 相容 API：Ollama、LM Studio、vLLM、llama.cpp、Open WebUI</div>'}
       <div class="chips" style="margin-bottom:12px">
@@ -48,19 +48,16 @@ export function settingsView(view) {
       <div class="grid2"><button class="btn" id="verify">驗證連線</button><button class="btn primary" id="apply" disabled>套用設定</button></div>
       ${ai.verifiedAt ? '<button class="btn danger block" id="clear-ai" style="margin-top:10px">清除 AI 設定</button>' : ''}
       <p class="small muted" style="margin:12px 2px 0">提示：llama-server 預設為 HTTP；要用 HTTPS 需啟動時加 <code>--ssl-key-file</code>、<code>--ssl-cert-file</code>，自簽憑證請開啟「信任自簽憑證」。在家連線請用區網 IP。</p>
-    </div>
-
-    <div class="section-title">App 更新</div>
+    </div></div>
+    <div class="set-sec"><div class="section-title">App 更新</div>
     <div class="card">
       <div class="row between" style="margin-bottom:12px"><div><b>目前版本 v${esc(APP_VERSION)}</b><div class="small muted">從 GitHub Releases 取得更新</div></div><button class="btn primary" id="chk" style="flex:none">檢查更新</button></div>
       <div class="switch-row" style="border:0;padding:0"><span>啟動時自動檢查</span><input type="checkbox" id="autoup" ${s.autoUpdate !== false ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--accent)"></div>
-    </div>
-
-    <div class="section-title">外觀</div>
+    </div></div>
+    <div class="set-sec"><div class="section-title">外觀</div>
     <div class="card"><div class="seg" id="theme">
-      <button data-v="system">跟隨系統</button><button data-v="light">淺色</button><button data-v="dark">深色</button></div></div>
-
-    <div class="section-title">交易成本與預設停利停損</div>
+      <button data-v="system">跟隨系統</button><button data-v="light">淺色</button><button data-v="dark">深色</button></div></div></div>
+    <div class="set-sec"><div class="section-title">交易成本與預設停利停損</div>
     <div class="card">
       <div class="grid2">
         <label class="field"><span>${term('手續費折數')}</span><input class="input num" id="disc" type="number" step="0.05" inputmode="decimal" value="${s.prefs.feeDiscount}"></label>
@@ -69,11 +66,11 @@ export function settingsView(view) {
         <label class="field"><span>預設${term('停損')} %</span><input class="input num" id="sl" type="number" inputmode="decimal" value="${s.prefs.stopLoss}"></label>
       </div>
       <p class="small muted" style="margin:0">手續費 = 成交金額 × 0.1425% × 折數；賣出交易稅：股票 0.3%、ETF 0.1%</p>
-    </div>
-
-    <div class="section-title">資料備份</div>
+    </div></div>
+    <div class="set-sec"><div class="section-title">資料備份</div>
     <div class="card"><div class="grid2"><button class="btn" id="exp">匯出備份</button><button class="btn" id="imp">匯入備份</button></div>
-      <p class="small muted" style="margin:10px 2px 0">所有資料只存在本機。換手機或重裝前請先匯出（含 API Key）。</p></div>
+      <p class="small muted" style="margin:10px 2px 0">所有資料只存在本機。換手機或重裝前請先匯出（含 API Key）。</p></div></div>
+    </div>
     <p class="small muted" style="text-align:center;margin:20px 0">台股 AI v${esc(APP_VERSION)} · 行情來源 TWSE / TPEx / Yahoo Finance</p>`;
 
   const v = (id) => $('#' + id);

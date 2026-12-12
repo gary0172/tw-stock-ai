@@ -26,8 +26,8 @@ export async function portfolioView(view, ctx) {
     return;
   }
 
-  view.innerHTML = `<div class="card summary" id="sum"><div class="skeleton" style="height:90px"></div></div>
-    <div class="card" id="alloc" style="display:none"></div>
+  view.innerHTML = `<div class="cols"><div class="card summary" id="sum"><div class="skeleton" style="height:90px"></div></div>
+    <div class="card" id="alloc" style="display:none"></div></div>
     <div class="small muted" style="margin:14px 4px 0">${term('均價')}　${term('未實現損益')}　${term('報酬率')}　${term('張')}</div>
     <div class="seg" id="ptab" style="margin:8px 0 10px"><button data-v="holdings">持股</button><button data-v="txs">交易紀錄</button><button data-v="closed">已出清</button></div>
     <div class="card flush"><ul class="list" id="plist"></ul></div>`;

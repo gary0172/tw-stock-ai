@@ -285,3 +285,63 @@ textarea.input { min-height: 120px; resize: vertical; font-size: 13px; font-fami
 .btn-row { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 8px; }
 .btn-row.two { grid-template-columns: 1fr 2fr; }
 .btn-row .btn { padding: 0 10px; min-width: 0; white-space: nowrap; }
+
+/* ================= 自適應版面（依可用寬度，非 DPI） =================
+   手機 <600：單欄＋底部導覽
+   平板 ≥600：左側導覽列；頁面內容依「內容區寬度」以 container query 切換雙欄
+   橫放 ≥1100：個股頁左側清單＋右側詳情（分割畫面）                    */
+#view { container: view / inline-size; }
+.cols, .stock-cols, .adv-cols, .set-cols { display: block; }
+.split-side { display: none; }
+
+@media (min-width: 600px) {
+  #app { max-width: none; padding-left: calc(92px + env(safe-area-inset-left)); }
+  #tabbar, body.hide-tabbar #tabbar {
+    display: flex; flex-direction: column; gap: 6px;
+    top: 0; bottom: 0; left: 0; right: auto; margin: 0; max-width: none;
+    width: calc(92px + env(safe-area-inset-left));
+    padding: calc(env(safe-area-inset-top) + 76px) 10px 16px calc(env(safe-area-inset-left) + 10px);
+    border-top: 0; border-right: 1px solid var(--border);
+  }
+  #tabbar a { padding: 12px 0; font-size: 12.5px; }
+  #tabbar a.active { background: var(--accent-bg); }
+  #tabbar a.busy::after, #tabbar a.unread::after { top: 6px; left: calc(50% + 12px); }
+  #topbar { padding-left: 24px; padding-right: 24px; }
+  #view, body.hide-tabbar #view { padding: 4px 24px calc(32px + env(safe-area-inset-bottom)); max-width: 1500px; width: 100%; margin: 0 auto; }
+  #toast { bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .sheet { border-radius: 22px; bottom: 16px; max-height: 86vh; }
+  .index-card .val { font-size: 34px; }
+  .quote-head .price { font-size: 44px; }
+}
+
+/* 內容區 ≥ 640：雙欄卡片 */
+@container view (min-width: 640px) {
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+  .col > .section-title:first-child { margin-top: 4px; }
+  .chart-main { height: 420px; }
+  .chart-sub { height: 160px; }
+  .stats { grid-template-columns: repeat(6, 1fr); }
+  .set-cols { columns: 2; column-gap: 16px; }
+  .set-sec { break-inside: avoid; display: inline-block; width: 100%; }
+  .set-sec .section-title:first-child { margin-top: 4px; }
+}
+
+/* 內容區 ≥ 760：個股詳情左右兩欄；AI 顧問表單左、結果右 */
+@container view (min-width: 760px) {
+  .stock-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 0 16px; align-items: start; }
+  .stock-cols .stats { grid-template-columns: repeat(3, 1fr); }
+  .stock-cols .chart-main { height: 460px; }
+  .adv-cols { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 0 16px; align-items: start; }
+  .adv-form { position: sticky; top: 72px; }
+  .adv-cols #result:empty::before {
+    content: '分析結果會顯示在這裡'; display: grid; place-items: center; min-height: 240px;
+    border: 1.5px dashed var(--border); border-radius: 18px; color: var(--muted); font-size: 14px;
+  }
+}
+
+/* 寬螢幕個股分割畫面 */
+.split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.split-side { display: block; position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.split-side .list li { min-height: 56px; padding: 10px 14px; }
+.split-side .list li.cur { background: var(--accent-bg); }
+.split-detail { container: view / inline-size; min-width: 0; }

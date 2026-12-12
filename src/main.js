@@ -5,6 +5,7 @@ import { applyTheme, onThemeChange } from './theme.js';
 import { closeSheet, $ } from './ui.js';
 import { marketView } from './views/market.js';
 import { stockView } from './views/stock.js';
+import { renderSide } from './views/side.js';
 import { portfolioView } from './views/portfolio.js';
 import { advisorView } from './views/advisor.js';
 import { settingsView } from './views/settings.js';
@@ -35,11 +36,17 @@ async function route() {
   const view = $('#view');
   view.innerHTML = '';
   window.scrollTo(0, 0);
-  document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === page));
+  document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === (page === 'stock' ? 'market' : page)));
   document.body.classList.toggle('hide-tabbar', page === 'stock');
   const ctx = makeCtx();
   try {
-    if (page === 'stock' && arg) await stockView(view, ctx, decodeURIComponent(arg));
+    if (page === 'stock' && arg && isSplit()) {
+      // 寬螢幕：左側清單＋右側個股詳情
+      const code = decodeURIComponent(arg);
+      view.innerHTML = '<div class="split"><aside class="split-side" id="side"></aside><section class="split-detail" id="detail"></section></div>';
+      renderSide($('#side'), code);
+      await stockView($('#detail'), ctx, code);
+    } else if (page === 'stock' && arg) await stockView(view, ctx, decodeURIComponent(arg));
     else if (page === 'portfolio') await portfolioView(view, ctx);
     else if (page === 'advisor') await advisorView(view, ctx, arg);
     else if (page === 'settings') settingsView(view, ctx);
@@ -50,6 +57,17 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
+
+// 版面分級：旋轉螢幕或分割視窗時，跨越分割畫面門檻就重繪個股頁
+const isSplit = () => window.innerWidth >= 1100;
+let lastSplit = isSplit(), rsTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(rsTimer);
+  rsTimer = setTimeout(() => {
+    const now = isSplit();
+    if (now !== lastSplit) { lastSplit = now; if ((location.hash || '').startsWith('#/stock/')) route(); }
+  }, 250);
+});
 // 切換主題時重繪目前頁面，讓圖表套用新配色
 onThemeChange(() => route());
 route();

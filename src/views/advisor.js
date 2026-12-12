@@ -52,7 +52,7 @@ export async function advisorView(view, ctx, arg) {
 /* ================= 買進建議 ================= */
 function buyPane(el) {
   const f = store.get().advisorForm;
-  el.innerHTML = `<div class="card">
+  el.innerHTML = `<div class="adv-cols"><div class="adv-form"><div class="card">
     <label class="field"><span>投資期間 ${info('短期')}</span><div class="seg" id="hz">${Object.entries(H).map(([k, v]) => `<button data-v="${k}" class="${f.horizon === k ? 'on' : ''}">${v.split('（')[0]}</button>`).join('')}</div></label>
     <label class="field"><span>${term('風險承受度')}</span><div class="seg" id="rk">${Object.entries(R).map(([k, v]) => `<button data-v="${k}" class="${f.risk === k ? 'on' : ''}">${v}</button>`).join('')}</div></label>
     <div class="grid2">
@@ -65,8 +65,8 @@ function buyPane(el) {
       <button class="btn danger" id="stop" disabled>中止</button>
       <button class="btn primary" id="go">產生建議</button>
     </div>
-    <div id="prog"></div></div>
-  <div id="result"></div>`;
+    <div id="prog"></div></div></div>
+  <div id="result"></div></div>`;
   const segPick = (id, key) => ($('#' + id).onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     $('#' + id).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));

@@ -15,7 +15,7 @@ export async function marketView(view, ctx) {
   $('#search').onclick = () => openSearch((s) => (location.hash = `#/stock/${s.code}`));
   $('#refresh').onclick = () => marketView(view, ctx);
 
-  view.innerHTML = `
+  view.innerHTML = `<div class="cols"><div class="col">
     <div class="card index-card" id="taiex">
       <div class="name">${term('加權指數', '加權指數 TAIEX')}</div>
       <div class="skeleton" style="height:36px;width:60%;margin:6px 0"></div>
@@ -24,12 +24,14 @@ export async function marketView(view, ctx) {
     <div class="index-strip" id="strip"></div>
     <div class="section-title">自選股 ${info('自選股')} <a class="more" id="add-watch">＋ 新增</a></div>
     <div class="card flush"><ul class="list" id="watch"><li class="empty">載入中…</li></ul></div>
+    </div><div class="col">
     <div class="section-title">盤後排行 ${info('盤後排行')} <span class="tag" style="margin-left:auto">${term('上市')}</span></div>
     <div class="seg" id="rank-tab" style="margin-bottom:10px">
       <button data-v="value">成交值</button><button data-v="gain">漲幅</button><button data-v="loss">跌幅</button><button data-v="volume">成交量</button>
     </div>
     <div class="small muted" style="margin:-4px 4px 10px">${term('成交值')}　${term('漲跌幅')}　${term('成交量')}</div>
-    <div class="card flush"><ul class="list" id="rank"><li class="empty">載入中…</li></ul></div>`;
+    <div class="card flush"><ul class="list" id="rank"><li class="empty">載入中…</li></ul></div>
+    </div></div>`;
 
   $('#add-watch').onclick = () => openSearch((s) => {
     const w = store.get().watchlist;

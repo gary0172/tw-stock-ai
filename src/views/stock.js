@@ -36,7 +36,7 @@ export async function stockView(view, ctx, code) {
   };
 
   const ind = store.get().prefs.chartIndicator;
-  view.innerHTML = `
+  view.innerHTML = `<div class="stock-cols"><div class="col">
     <div class="quote-head" id="qh" style="padding:4px 2px 12px"><div class="skeleton" style="height:44px;width:55%"></div></div>
     <div class="card flush" style="padding-bottom:8px">
       <div class="row" style="margin:10px 10px 4px;gap:6px"><div class="seg grow" id="ranges">${RANGES.map((r) => `<button data-k="${r.k}">${r.k}</button>`).join('')}</div>${infoI('K線')}</div>
@@ -47,13 +47,15 @@ export async function stockView(view, ctx, code) {
       </div>
     </div>
     <div class="card"><div class="stats" id="stats"></div></div>
+    </div><div class="col">
     <div class="card" id="signal"><h2>技術面訊號 ${infoI('技術面訊號')}</h2><div class="muted small">計算中…</div></div>
     <div id="mypos"></div>
     <div class="grid2" style="margin-bottom:12px">
       <button class="btn buy" id="b-buy">記錄買進</button><button class="btn sell" id="b-sell">記錄賣出</button>
     </div>
     <button class="btn primary block" id="b-ai">AI 分析這檔股票</button>
-    <div id="ai-inline" style="margin-top:12px"></div>`;
+    <div id="ai-inline" style="margin-top:12px"></div>
+    </div></div>`;
 
   let chart = null, daily = null, quote = null;
   const refreshQuote = async () => {
