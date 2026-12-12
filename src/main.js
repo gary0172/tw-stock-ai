@@ -29,6 +29,7 @@ async function route() {
   dispose();
   closeSheet();
   closeTerm();
+  const tt = document.getElementById('toast'); tt.classList.remove('show', 'clickable'); tt.onclick = null;
   const [, page = 'market', arg] = (location.hash || '#/market').split('/');
   const view = $('#view');
   view.innerHTML = '';

@@ -27,9 +27,9 @@ export function toast(msg, ms = 2200, onClick = null) {
   el.textContent = msg;
   el.classList.add('show');
   el.classList.toggle('clickable', !!onClick);
-  el.onclick = onClick ? () => { el.classList.remove('show'); onClick(); } : null;
+  el.onclick = onClick ? () => { el.classList.remove('show', 'clickable'); el.onclick = null; onClick(); } : null;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  toastTimer = setTimeout(() => { el.classList.remove('show', 'clickable'); el.onclick = null; }, ms);
 }
 
 /* ===== Bottom sheet ===== */

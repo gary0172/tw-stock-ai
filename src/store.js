@@ -8,6 +8,7 @@ const defaults = () => ({
   targets: {}, // 個股停利/停損 {code: {tp, sl}}
   ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.2, insecure: false, verifiedAt: 0 },
   tempMigrated: true,
+  aiHistory: [], // 已驗證並套用過的連線 {url, model, insecure, at}，不存 API Key
   autoUpdate: true,
   skipVersion: '',
   prefs: {
@@ -27,6 +28,7 @@ function load() {
     if (!raw) return defaults();
     const d = defaults();
     if (!raw.tempMigrated) { if (raw.ai && raw.ai.temperature === 0.4) raw.ai.temperature = 0.2; raw.tempMigrated = true; localStorage.setItem(KEY, JSON.stringify(raw)); }
+    if (!raw.aiHistory && raw.ai?.verifiedAt && raw.ai.baseUrl) raw.aiHistory = [{ url: raw.ai.baseUrl, model: raw.ai.model, insecure: !!raw.ai.insecure, at: raw.ai.verifiedAt }];
     return { ...d, ...raw, ai: { ...d.ai, ...raw.ai }, prefs: { ...d.prefs, ...raw.prefs }, advisorForm: { ...d.advisorForm, ...raw.advisorForm } };
   } catch {
     return defaults();

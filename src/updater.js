@@ -19,7 +19,7 @@ export function cmpVer(a, b) {
 
 export async function fetchLatest() {
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
-  if (r.status === 404) throw new Error('尚未發布任何版本');
+  if (r.status === 404) throw new Error('找不到版本資訊（repo 可能設為私有，需改為公開才能在 App 內更新）');
   if (!r.ok) throw new Error(`GitHub 回應 ${r.status}`);
   const j = await r.json();
   const apk = (j.assets || []).find((a) => /\.apk$/i.test(a.name));

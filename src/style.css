@@ -262,7 +262,7 @@ textarea.input { min-height: 120px; resize: vertical; font-size: 13px; font-fami
 @keyframes pop { from { transform: translate(-50%, -46%); opacity: 0; } }
 
 /* ===== 背景任務 ===== */
-#toast.clickable { pointer-events: auto; cursor: pointer; background: var(--accent); color: #fff; }
+#toast.clickable { pointer-events: none; cursor: pointer; background: var(--accent); color: #fff; }
 #tabbar a { position: relative; }
 #tabbar a.busy::after, #tabbar a.unread::after {
   content: ''; position: absolute; top: 4px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%;
@@ -271,3 +271,12 @@ textarea.input { min-height: 120px; resize: vertical; font-size: 13px; font-fami
 #tabbar a.busy::after { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.5); opacity: .5; } }
 .task-bar { display: flex; align-items: center; gap: 10px; }
+
+#toast.show.clickable { pointer-events: auto; }
+#toast:not(.show) { visibility: hidden; transition: opacity .25s, transform .25s, visibility 0s .25s; }
+#toast.show { visibility: visible; }
+.url-hist { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.url-hist li { display: flex; align-items: center; gap: 8px; padding: 10px 10px; border-radius: 9px; cursor: pointer; font-size: 14px; }
+.url-hist li:active { background: var(--surface2); }
+.url-hist li .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.url-hist li .del { border: 0; background: transparent; color: var(--muted); width: 32px; height: 32px; border-radius: 50%; font-size: 14px; }

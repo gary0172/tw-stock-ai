@@ -19,14 +19,17 @@ export function settingsView(view) {
   view.innerHTML = `
     <div class="section-title">本地 AI</div>
     <div class="card">
-      ${ai.verifiedAt ? `<div class="status-line ok">● 使用中：${esc(ai.model)}<span class="muted small" style="margin-left:auto">${esc(ai.baseUrl)}</span></div>` : '<div class="status-line info">支援 OpenAI 相容 API：Ollama、LM Studio、vLLM、llama.cpp、Open WebUI</div>'}
+      ${ai.verifiedAt ? `<div class="status-line ok" style="flex-direction:column;align-items:flex-start;gap:2px"><span style="word-break:break-all">● 使用中：${esc(ai.model)}</span><span class="muted small" style="word-break:break-all">${esc(ai.baseUrl)}</span></div>` : '<div class="status-line info">支援 OpenAI 相容 API：Ollama、LM Studio、vLLM、llama.cpp、Open WebUI</div>'}
       <div class="chips" style="margin-bottom:12px">
         <button class="chip" data-preset=":11434/v1">Ollama</button>
         <button class="chip" data-preset=":1234/v1">LM Studio</button>
         <button class="chip" data-preset=":8000/v1">vLLM</button>
         <button class="chip" data-preset=":8080/v1">llama.cpp</button>
       </div>
-      <label class="field"><span>API 網址</span><input class="input" id="url" inputmode="url" autocomplete="off" placeholder="http://192.168.1.10:11434/v1" value="${esc(draft.baseUrl)}"></label>
+      <div class="field"><span>API 網址</span>
+        <div class="input-group"><input class="input" id="url" inputmode="url" autocomplete="off" placeholder="http://192.168.1.10:11434/v1" value="${esc(draft.baseUrl)}">
+        <button class="btn" id="hist-btn" type="button" style="flex:none;width:56px" aria-label="已儲存的網址">▾</button></div>
+        <ul class="url-hist" id="hist" hidden></ul></div>
       <label class="field"><span>API Key（本地服務可留空）</span>
         <div class="input-group"><input class="input" id="key" type="password" autocomplete="off" value="${esc(draft.apiKey)}" placeholder="sk-..."><button class="btn" id="eye" style="flex:none;width:56px">👁</button></div></label>
       <label class="field"><span>模型</span><select class="input" id="model">${models.map((m) => `<option ${m === draft.model ? 'selected' : ''}>${esc(m)}</option>`).join('') || '<option value="">請先驗證連線</option>'}</select></label>
@@ -71,6 +74,28 @@ export function settingsView(view) {
   const status = (cls, html) => (v('vstatus').innerHTML = html ? `<div class="status-line ${cls}">${html}</div>` : '');
   const invalidate = () => { verified = null; v('apply').disabled = true; };
 
+  // 已套用過的網址清單（僅網址、模型、憑證設定；API Key 不記憶）
+  const renderHist = () => {
+    const h = store.get().aiHistory || [];
+    v('hist').innerHTML = h.length ? h.map((x, i) => `<li data-i="${i}"><span class="u">${esc(x.url)}<br><span class="small muted">${esc(x.model || '')}${x.insecure ? ' · 自簽憑證' : ''}</span></span><button class="del" data-del="${i}" type="button" aria-label="刪除">✕</button></li>`).join('')
+      : '<li class="muted small" style="cursor:default">尚無紀錄：驗證並套用後會自動記住網址</li>';
+  };
+  v('hist-btn').onclick = (e) => { e.preventDefault(); renderHist(); v('hist').hidden = !v('hist').hidden; };
+  v('hist').onclick = (e) => {
+    e.preventDefault();
+    const del = e.target.closest('[data-del]');
+    const h = store.get().aiHistory || [];
+    if (del) { store.set({ aiHistory: h.filter((_, i) => i !== +del.dataset.del) }); renderHist(); return; }
+    const li = e.target.closest('li[data-i]'); if (!li) return;
+    const x = h[+li.dataset.i];
+    v('url').value = x.url;
+    v('insecure').checked = !!x.insecure;
+    draft.model = x.model;
+    v('hist').hidden = true;
+    invalidate();
+    status('info', '已帶入網址，請輸入 API Key（如需要）後按「驗證連線」');
+  };
+
   view.querySelectorAll('[data-preset]').forEach((b) => (b.onclick = () => {
     const cur = normalizeBase(v('url').value);
     const host = (cur.match(/^https?:\/\/([^/:]+)/) || [])[1] || '192.168.1.';
@@ -110,7 +135,9 @@ export function settingsView(view) {
 
   v('apply').onclick = () => {
     if (!verified || verified.model !== v('model').value || verified.insecure !== v('insecure').checked) return status('err', '請先驗證目前的設定');
-    store.set({ ai: { baseUrl: verified.base, apiKey: verified.apiKey, model: verified.model, insecure: verified.insecure, temperature: +v('temp').value, verifiedAt: Date.now() } });
+    const hist = [{ url: verified.base, model: verified.model, insecure: verified.insecure, at: Date.now() },
+      ...(store.get().aiHistory || []).filter((x) => x.url !== verified.base)].slice(0, 8);
+    store.set({ aiHistory: hist, ai: { baseUrl: verified.base, apiKey: verified.apiKey, model: verified.model, insecure: verified.insecure, temperature: +v('temp').value, verifiedAt: Date.now() } });
     toast('已套用 AI 設定');
     settingsView(view);
   };
