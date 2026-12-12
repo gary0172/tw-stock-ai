@@ -44,10 +44,20 @@ export async function checkUpdate({ silent = false } = {}) {
   }
 }
 
-export function autoCheck() {
+// 自動檢查：冷啟動一定檢查；從背景切回 App（resume）時，距上次自動檢查超過 30 分鐘才檢查
+// 手動「檢查更新」不影響自動檢查的計時
+const AUTO_KEY = 'twsa:lastAutoCheck';
+let autoTimer = null;
+export function autoCheck({ resume = false } = {}) {
   if (!isNative || store.get().autoUpdate === false) return;
-  const last = +localStorage.getItem(CHECK_KEY) || 0;
-  if (Date.now() - last > 6 * 3600e3) setTimeout(() => checkUpdate({ silent: true }), 3000);
+  const last = +localStorage.getItem(AUTO_KEY) || 0;
+  if (resume && Date.now() - last < 30 * 60e3) return;
+  if (document.querySelector('.sheet')) return; // 已有視窗開著就不打擾
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => {
+    localStorage.setItem(AUTO_KEY, String(Date.now()));
+    checkUpdate({ silent: true });
+  }, resume ? 800 : 2500);
 }
 
 function showUpdateSheet(latest) {

@@ -62,6 +62,7 @@ setInterval(() => {
 }, 30000);
 
 if (Capacitor.isNativePlatform()) {
+  App.addListener('resume', () => autoCheck({ resume: true })); // 從背景切回 App
   App.addListener('backButton', () => {
     if (closeTerm() || closeSheet()) return;
     const page = (location.hash || '#/market').split('/')[1];
