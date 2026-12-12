@@ -1,0 +1,65 @@
+// 進入點：hash 路由、主題、Android 返回鍵
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { applyTheme, onThemeChange } from './theme.js';
+import { closeSheet, $ } from './ui.js';
+import { marketView } from './views/market.js';
+import { stockView } from './views/stock.js';
+import { portfolioView } from './views/portfolio.js';
+import { advisorView } from './views/advisor.js';
+import { settingsView } from './views/settings.js';
+
+applyTheme();
+
+// 每個頁面的資源（圖表、計時器）在切頁時統一釋放
+let disposers = [];
+const makeCtx = () => ({
+  track: (obj) => { disposers.push(() => obj.destroy?.()); return obj; },
+  interval: (fn, ms) => {
+    const id = setInterval(() => { if (document.visibilityState === 'visible') fn(); }, ms);
+    disposers.push(() => clearInterval(id));
+  },
+});
+function dispose() { disposers.forEach((d) => { try { d(); } catch { /* 忽略 */ } }); disposers = []; }
+
+async function route() {
+  dispose();
+  closeSheet();
+  const [, page = 'market', arg] = (location.hash || '#/market').split('/');
+  const view = $('#view');
+  view.innerHTML = '';
+  window.scrollTo(0, 0);
+  document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === page));
+  document.body.classList.toggle('hide-tabbar', page === 'stock');
+  const ctx = makeCtx();
+  try {
+    if (page === 'stock' && arg) await stockView(view, ctx, decodeURIComponent(arg));
+    else if (page === 'portfolio') await portfolioView(view, ctx);
+    else if (page === 'advisor') await advisorView(view, ctx);
+    else if (page === 'settings') settingsView(view, ctx);
+    else await marketView(view, ctx);
+  } catch (e) {
+    view.innerHTML = `<div class="card empty">頁面載入失敗：${e.message}<br><button class="btn" onclick="location.reload()" style="margin-top:12px">重新載入</button></div>`;
+  }
+}
+
+window.addEventListener('hashchange', route);
+// 切換主題時重繪目前頁面，讓圖表套用新配色
+onThemeChange(() => route());
+route();
+
+// 市場頁每 30 秒刷新（App 在前景時）
+setInterval(() => {
+  const p = (location.hash || '#/market').split('/')[1] || 'market';
+  if (p === 'market' && document.visibilityState === 'visible' && !document.querySelector('.sheet')) route();
+}, 30000);
+
+if (Capacitor.isNativePlatform()) {
+  App.addListener('backButton', () => {
+    if (closeSheet()) return;
+    const page = (location.hash || '#/market').split('/')[1];
+    if (page === 'stock') history.back();
+    else if (page && page !== 'market') location.hash = '#/market';
+    else App.exitApp();
+  });
+}

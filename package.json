@@ -1,0 +1,23 @@
+{
+  "name": "tw-stock-ai",
+  "version": "1.0.0",
+  "description": "台股分析、持股紀錄與本地 AI 投資建議 Android App",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "android:sync": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/core": "^6.2.4",
+    "lightweight-charts": "^4.2.3"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "vite": "^5.4.21"
+  },
+  "private": true,
+  "type": "module"
+}

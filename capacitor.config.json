@@ -1,0 +1,8 @@
+{
+  "appId": "com.gary0172.twstockai",
+  "appName": "台股 AI",
+  "webDir": "dist",
+  "server": { "androidScheme": "https", "cleartext": true },
+  "android": { "allowMixedContent": true },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
