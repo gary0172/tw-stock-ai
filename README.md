@@ -11,13 +11,21 @@
 - **設定**：本地 AI 網址／API Key／模型（**驗證連線＋測試回應成功才能套用**）、深淺主題（跟隨系統）、手續費折數、資料匯出／匯入
 - 台股慣例紅漲綠跌；所有資料只存在手機本機
 
-## 安裝
-到 [Releases](../../releases) 下載 `tw-stock-ai.apk`，在手機上允許「安裝未知應用程式」後安裝。每次推送到 `main`，GitHub Actions 會自動編譯並更新 `latest`。
+## 安裝與更新
+到 [Releases](../../releases/latest) 下載最新 `tw-stock-ai-vX.Y.apk` 安裝。App 啟動時會自動檢查新版，也可在「設定 → App 更新」手動檢查，一鍵下載安裝。
+
+## 發版流程（每次 +0.1）
+1. 修改 `package.json` 的 `appVersion`（例如 `1.2`）與 `release-notes.md`
+2. 推送後打標籤：`git tag v1.2 && git push origin v1.2`
+3. GitHub Actions 以固定 keystore 簽署並發布 Release（versionCode = 主版號×100+次版號）
+
+需要的 Actions secrets：`KEYSTORE_B64`、`KEYSTORE_PASS`。keystore 遺失將無法覆蓋更新，請妥善備份。
 
 ## 本地 AI 設定
 支援 OpenAI 相容 API：
 | 服務 | 網址範例 | 備註 |
 |---|---|---|
+| llama.cpp | `http(s)://IP:Port/v1` | `--host 0.0.0.0`；HTTPS 需 `--ssl-key-file/--ssl-cert-file`，自簽憑證請開「信任自簽憑證」 |
 | Ollama | `http://192.168.1.10:11434/v1` | 主機需設 `OLLAMA_HOST=0.0.0.0` |
 | LM Studio | `http://192.168.1.10:1234/v1` | 開啟 Serve on Local Network |
 | vLLM / llama.cpp / Open WebUI | 對應 `/v1` 端點 | 需要時填 API Key |
