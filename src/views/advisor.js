@@ -5,7 +5,7 @@ import { store, positions } from '../store.js';
 import { analyze, sellSignal } from '../indicators.js';
 import { aiReady, chat, SYSTEM_PROMPT } from '../ai.js';
 import { setTopbar, esc, fmt, fmtPct, fmtP, cls, $, md, toast } from '../ui.js';
-import { runTask, getTask, subscribe, markSeen, cancelTask } from '../tasks.js';
+import { runTask, getTask, subscribe, markSeen, cancelTask, clearTask } from '../tasks.js';
 import { term, info, linkTerms } from '../glossary.js';
 
 const H = { short: '短期（1–4 週）', mid: '中期（1–6 個月）', long: '長期（1 年以上）' };
@@ -81,7 +81,12 @@ function buyPane(el) {
     $('#hz').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === f0.horizon));
     $('#rk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === f0.risk));
     $('#er').value = f0.expectReturn; $('#bg').value = f0.budget; $('#sc').value = f0.sectors;
-    toast('已恢復預設值');
+    // 一併清除 AI 建議與技術面初篩結果（歷史紀錄保留）
+    clearTask('buy');
+    const res = $('#result'); res.innerHTML = ''; res.dataset.at = '';
+    $('#prog').innerHTML = '';
+    $('#go').textContent = '產生建議';
+    toast('已清除並恢復預設值');
   };
 
   const paint = () => renderBuyState(getTask('buy'));

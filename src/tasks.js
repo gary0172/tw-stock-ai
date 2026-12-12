@@ -86,6 +86,14 @@ export function runTask(key, { label, route }, fn) {
   return t;
 }
 
+// 清除任務結果（記憶體與已儲存的結果都移除）；執行中的任務不處理
+export function clearTask(key) {
+  if (isRunning(key)) return;
+  tasks.delete(key);
+  persist();
+  emit(key);
+}
+
 // 中止任務：斷開進行中的 AI 連線（伺服器也會停止生成），畫面恢復上次結果
 export function cancelTask(key) {
   const t = tasks.get(key);

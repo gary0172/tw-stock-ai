@@ -1,6 +1,6 @@
 {
   "name": "tw-stock-ai",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "description": "台股分析、持股紀錄與本地 AI 投資建議 Android App",
   "scripts": {
     "dev": "vite --host",
@@ -20,5 +20,5 @@
   },
   "private": true,
   "type": "module",
-  "appVersion": "1.9"
+  "appVersion": "2.0"
 }
