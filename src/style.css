@@ -280,3 +280,8 @@ textarea.input { min-height: 120px; resize: vertical; font-size: 13px; font-fami
 .url-hist li:active { background: var(--surface2); }
 .url-hist li .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .url-hist li .del { border: 0; background: transparent; color: var(--muted); width: 32px; height: 32px; border-radius: 50%; font-size: 14px; }
+
+/* AI 顧問按鈕列：清除｜中止｜產生建議（主要動作最寬、靠右好按） */
+.btn-row { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 8px; }
+.btn-row.two { grid-template-columns: 1fr 2fr; }
+.btn-row .btn { padding: 0 10px; min-width: 0; white-space: nowrap; }

@@ -61,23 +61,41 @@ export function markSeen(key) {
  */
 export function runTask(key, { label, route }, fn) {
   if (isRunning(key)) return tasks.get(key);
-  const t = { key, label, route, status: 'running', progress: { text: '準備中…', pct: 2 }, result: null, error: null, at: Date.now(), seen: false };
+  const prev = tasks.get(key)?.status === 'done' ? tasks.get(key) : null; // 中止時恢復上次結果
+  // ctl：交給工作函式的中止控制；aborted 為 true 時工作應盡快結束
+  const ctl = { aborted: false, ids: new Set(), cancelers: new Set() };
+  const t = { key, label, route, status: 'running', progress: { text: '準備中…', pct: 2 }, result: null, error: null, at: Date.now(), seen: false, ctl, prev };
   tasks.set(key, t);
   emit(key);
   keepAlive(true, label);
-  const progress = (text, pct) => { t.progress = { text, pct: pct ?? t.progress.pct }; emit(key); };
-  fn(progress).then((result) => {
-    Object.assign(t, { status: 'done', result, at: Date.now() });
+  const progress = (text, pct) => { if (ctl.aborted) return; t.progress = { text, pct: pct ?? t.progress.pct }; emit(key); };
+  fn(progress, ctl).then((result) => {
+    if (ctl.aborted) return;
+    Object.assign(t, { status: 'done', result, at: Date.now(), prev: null });
     persist();
     notify(t, `${label} 已完成`);
   }).catch((e) => {
+    if (ctl.aborted) return;
     Object.assign(t, { status: 'error', error: e?.message || String(e), at: Date.now() });
     notify(t, `${label} 失敗：${t.error}`);
   }).finally(() => {
+    if (ctl.aborted) return;
     emit(key);
     if (!anyRunning()) keepAlive(false);
   });
   return t;
+}
+
+// 中止任務：斷開進行中的 AI 連線（伺服器也會停止生成），畫面恢復上次結果
+export function cancelTask(key) {
+  const t = tasks.get(key);
+  if (!t || t.status !== 'running') return;
+  t.ctl.aborted = true;
+  t.ctl.cancelers.forEach((fn) => { try { fn(); } catch { /* 忽略 */ } });
+  if (t.prev) tasks.set(key, { ...t.prev, cancelledAt: Date.now() });
+  else tasks.set(key, { key, label: t.label, route: t.route, status: 'cancelled', at: Date.now(), seen: true });
+  emit(key);
+  if (!anyRunning()) keepAlive(false);
 }
 
 // 使用者不在該頁時，跳出可點擊的通知

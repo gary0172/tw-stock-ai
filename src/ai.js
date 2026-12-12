@@ -9,17 +9,25 @@ export function normalizeBase(u) {
 }
 
 // App 內走原生 NativeBridge（可信任自簽 HTTPS），瀏覽器預覽時走 fetch
-async function rawRequest(url, { method, headers, body, timeout, insecure }) {
+let reqSeq = 0;
+async function rawRequest(url, { method, headers, body, timeout, insecure, ctl }) {
+  const id = `r${Date.now()}_${++reqSeq}`;
   if (isNative) {
-    const r = await NativeBridge.request({ url, method, headers, body, timeout, insecure: !!insecure });
-    return { status: r.status, text: r.data || '' };
+    const cancel = () => NativeBridge.cancelRequest({ id }).catch(() => {});
+    ctl?.cancelers.add(cancel);
+    try {
+      const r = await NativeBridge.request({ url, method, headers, body, timeout, insecure: !!insecure, id });
+      return { status: r.status, text: r.data || '' };
+    } finally { ctl?.cancelers.delete(cancel); }
   }
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeout);
+  const ac = new AbortController();
+  const cancel = () => ac.abort();
+  ctl?.cancelers.add(cancel);
+  const t = setTimeout(() => ac.abort(), timeout);
   try {
-    const r = await fetch(url, { method, headers, body, signal: ctrl.signal });
+    const r = await fetch(url, { method, headers, body, signal: ac.signal });
     return { status: r.status, text: await r.text() };
-  } finally { clearTimeout(t); }
+  } finally { clearTimeout(t); ctl?.cancelers.delete(cancel); }
 }
 
 function explain(raw) {
@@ -33,13 +41,15 @@ function explain(raw) {
   return '無法連線';
 }
 
-async function request(url, { method = 'GET', body, apiKey, timeout = 20000, insecure = false } = {}) {
+async function request(url, { method = 'GET', body, apiKey, timeout = 20000, insecure = false, ctl = null } = {}) {
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   let res;
   try {
-    res = await rawRequest(url, { method, headers, body: body ? JSON.stringify(body) : undefined, timeout, insecure });
+    if (ctl?.aborted) throw new Error('已中止');
+    res = await rawRequest(url, { method, headers, body: body ? JSON.stringify(body) : undefined, timeout, insecure, ctl });
   } catch (e) {
+    if (ctl?.aborted) throw new Error('已中止');
     const raw = String(e?.message || e);
     throw new Error(`${explain(raw)}｜${raw.slice(0, 140)}`);
   }
@@ -108,7 +118,7 @@ export async function chat(messages, opts = {}) {
   const maxTokens = opts.maxTokens || Number(a.maxTokens) || 32768;
   if (!aiReady()) throw new Error('尚未設定本地 AI，請到「設定」完成驗證');
   const call = (noThink, tokens) => request(`${a.baseUrl}/chat/completions`, {
-    method: 'POST', apiKey: a.apiKey, timeout: 600000, insecure: !!a.insecure,
+    method: 'POST', apiKey: a.apiKey, timeout: 600000, insecure: !!a.insecure, ctl: opts.signal,
     body: {
       model: a.model, messages, stream: false, max_tokens: tokens,
       temperature: Number.isFinite(Number(a.temperature)) ? Number(a.temperature) : 0.2,
@@ -125,10 +135,11 @@ export async function chat(messages, opts = {}) {
   }) : Promise.resolve());
   const callRetry = async (nt, tokens) => {
     try { return await call(nt, tokens); } catch (e) {
-      if (!retryable(e)) throw e;
+      if (!retryable(e) || opts.signal?.aborted) throw e;
       opts.onRetry?.();
       await waitVisible();
       await new Promise((ok) => setTimeout(ok, 1500));
+      if (opts.signal?.aborted) throw new Error('已中止');
       return call(nt, tokens);
     }
   };

@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Iterator;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
@@ -51,6 +52,16 @@ public class NativeBridgePlugin extends Plugin {
 
     // 由通知點擊帶入、等待前端讀取的頁面路徑
     static volatile String pendingRoute = null;
+    // 進行中的 AI 連線，供「中止」斷開
+    private static final ConcurrentHashMap<String, HttpURLConnection> active = new ConcurrentHashMap<>();
+
+    @PluginMethod
+    public void cancelRequest(PluginCall call) {
+        String id = call.getString("id");
+        HttpURLConnection c = id == null ? null : active.remove(id);
+        if (c != null) new Thread(c::disconnect).start();
+        call.resolve();
+    }
 
     /* ===== 背景保持：前景服務 + 喚醒鎖 + Wi-Fi 鎖 ===== */
     @PluginMethod
@@ -143,10 +154,12 @@ public class NativeBridgePlugin extends Plugin {
         final String body = call.getString("body");
         final boolean insecure = Boolean.TRUE.equals(call.getBoolean("insecure", false));
         final int timeout = call.getInt("timeout", 20000);
+        final String reqId = call.getString("id");
         new Thread(() -> {
             HttpURLConnection c = null;
             try {
                 c = (HttpURLConnection) new URL(url).openConnection();
+                if (reqId != null) active.put(reqId, c);
                 if (insecure && c instanceof HttpsURLConnection) {
                     HttpsURLConnection h = (HttpsURLConnection) c;
                     h.setSSLSocketFactory(trustAllFactory());
@@ -175,6 +188,7 @@ public class NativeBridgePlugin extends Plugin {
             } catch (Exception e) {
                 call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
             } finally {
+                if (reqId != null) active.remove(reqId);
                 if (c != null) c.disconnect();
             }
         }).start();

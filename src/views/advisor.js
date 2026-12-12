@@ -5,13 +5,14 @@ import { store, positions } from '../store.js';
 import { analyze, sellSignal } from '../indicators.js';
 import { aiReady, chat, SYSTEM_PROMPT } from '../ai.js';
 import { setTopbar, esc, fmt, fmtPct, fmtP, cls, $, md, toast } from '../ui.js';
-import { runTask, getTask, subscribe, markSeen } from '../tasks.js';
+import { runTask, getTask, subscribe, markSeen, cancelTask } from '../tasks.js';
 import { term, info, linkTerms } from '../glossary.js';
 
 const H = { short: '短期（1–4 週）', mid: '中期（1–6 個月）', long: '長期（1 年以上）' };
 const R = { conservative: '保守', balanced: '穩健', aggressive: '積極' };
 const LVL = { hold: ['續抱', 'accent'], trim: ['考慮減碼', 'warn'], sell: ['建議出場', 'up'] };
 let tab = 'buy';
+const FORM_DEFAULT = { horizon: 'mid', expectReturn: 10, risk: 'balanced', budget: 300000, sectors: '' };
 
 export const metricsText = (a) => [
   `收 ${fmt(a.close)}`, `MA5 ${fmt(a.ma5)}`, `MA20 ${fmt(a.ma20)}`, `MA60 ${fmt(a.ma60)}`, a.ma120 ? `MA120 ${fmt(a.ma120)}` : '',
@@ -59,7 +60,11 @@ function buyPane(el) {
       <label class="field"><span>可投入資金</span><input class="input num" id="bg" type="number" inputmode="numeric" value="${f.budget}"></label>
     </div>
     <label class="field"><span>偏好產業 / 條件（選填）</span><input class="input" id="sc" value="${esc(f.sectors)}" placeholder="例如：AI 伺服器、高股息、ETF、半導體"></label>
-    <button class="btn primary block" id="go">產生建議</button>
+    <div class="btn-row">
+      <button class="btn" id="clr-form">清除</button>
+      <button class="btn danger" id="stop" disabled>中止</button>
+      <button class="btn primary" id="go">產生建議</button>
+    </div>
     <div id="prog"></div></div>
   <div id="result"></div>`;
   const segPick = (id, key) => ($('#' + id).onclick = (e) => {
@@ -69,6 +74,15 @@ function buyPane(el) {
   });
   segPick('hz', 'horizon'); segPick('rk', 'risk');
   $('#go').onclick = startBuy;
+  $('#stop').onclick = () => { cancelTask('buy'); toast('已中止分析'); };
+  $('#clr-form').onclick = () => {
+    store.set({ advisorForm: { ...FORM_DEFAULT } });
+    const f0 = FORM_DEFAULT;
+    $('#hz').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === f0.horizon));
+    $('#rk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === f0.risk));
+    $('#er').value = f0.expectReturn; $('#bg').value = f0.budget; $('#sc').value = f0.sectors;
+    toast('已恢復預設值');
+  };
 
   const paint = () => renderBuyState(getTask('buy'));
   paint();
@@ -76,19 +90,23 @@ function buyPane(el) {
 }
 
 function renderBuyState(t) {
-  const go = $('#go'), prog = $('#prog'), res = $('#result');
+  const go = $('#go'), prog = $('#prog'), res = $('#result'), stop = $('#stop'), clr = $('#clr-form');
   if (!go) return;
-  if (!t) { go.disabled = false; return; }
-  if (t.status === 'running') {
-    go.disabled = true;
-    go.innerHTML = '<span class="spinner"></span> 分析中（可切換到其他頁面）';
+  const running = t?.status === 'running';
+  // 分析中：清除反灰、中止可按；平時相反
+  stop.disabled = !running;
+  clr.disabled = running;
+  go.disabled = running;
+  if (!t) return;
+  if (running) {
+    go.innerHTML = '<span class="spinner"></span> 分析中';
     prog.innerHTML = `<div class="progress"><i style="width:${t.progress.pct}%"></i></div><div class="small muted">${esc(t.progress.text)}</div>`;
     return;
   }
-  go.disabled = false;
-  go.textContent = t.status === 'done' ? '重新產生建議' : '產生建議';
+  go.textContent = t.status === 'done' ? '重新產生' : '產生建議';
   if (t.status === 'error') { prog.innerHTML = `<div class="status-line err">${esc(t.error)}</div>`; return; }
-  prog.innerHTML = `<div class="small muted" style="margin-top:8px">上次分析：${timeStr(t.at)}</div>`;
+  if (t.status === 'cancelled') { prog.innerHTML = '<div class="small muted" style="margin-top:8px">已中止分析</div>'; return; }
+  prog.innerHTML = `<div class="small muted" style="margin-top:8px">${t.cancelledAt ? '已中止，顯示上次分析結果（' : '上次分析：'}${timeStr(t.at)}${t.cancelledAt ? '）' : ''}</div>`;
   markSeen('buy');
   if (res.dataset.at !== String(t.at)) { renderBuyResult(t.result); res.dataset.at = String(t.at); }
 }
@@ -96,10 +114,10 @@ function renderBuyState(t) {
 function startBuy() {
   const form = { ...store.get().advisorForm, expectReturn: +$('#er').value || 0, budget: +$('#bg').value || 0, sectors: $('#sc').value.trim() };
   store.set({ advisorForm: form });
-  runTask('buy', { label: 'AI 買進建議', route: '#/advisor/buy' }, (progress) => buyJob(form, progress));
+  runTask('buy', { label: 'AI 買進建議', route: '#/advisor/buy' }, (progress, ctl) => buyJob(form, progress, ctl));
 }
 
-async function gatherCandidates(onProgress) {
+async function gatherCandidates(onProgress, ctl) {
   const list = await stockList();
   const s = store.get();
   const held = positions().filter((p) => p.shares > 0).map((p) => p.code);
@@ -109,6 +127,7 @@ async function gatherCandidates(onProgress) {
   const etf = ['0050', '006208', '00878', '0056', '00919'];
   const codes = [...new Set([...s.watchlist, ...held, ...topTse, ...topOtc, ...etf])];
   const res = await pool(codes, 5, async (code) => {
+    if (ctl?.aborted) return null;
     const { bars: b } = await bars(code, '1y', '1d');
     const a = analyze(b);
     if (!a) return null;
@@ -117,9 +136,10 @@ async function gatherCandidates(onProgress) {
   return res.filter(Boolean);
 }
 
-async function buyJob(form, progress) {
+async function buyJob(form, progress, ctl) {
   progress('取得候選股票資料…', 3);
-  const cands = await gatherCandidates((d, n) => progress(`分析技術指標 ${d}/${n}`, 5 + (d / n) * 60));
+  const cands = await gatherCandidates((d, n) => progress(`分析技術指標 ${d}/${n}`, 5 + (d / n) * 60), ctl);
+  if (ctl?.aborted) throw new Error('已中止');
   // 依期間調整排序：短期重動能，長期重趨勢穩定
   const rank = (c) => {
     const a = c.a;
@@ -141,7 +161,7 @@ ${top.map((c) => `- ${c.code} ${c.name}：${metricsText(c.a)}`).join('\n')}
 ## 各檔理由（每檔 2–3 點，引用上面指標）
 ## 資金配置與分批策略（依我的資金計算張數/股數，台股 1 張 = 1000 股，可零股）
 ## 風險提示`;
-    aiOut = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { onRetry: () => progress('連線被中斷，已自動重新送出…') });
+    aiOut = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { signal: ctl, onRetry: () => progress('連線被中斷，已自動重新送出…') });
   }
   progress('完成', 100);
   pushHistory('買進建議', `${H[form.horizon]}・${R[form.risk]}・期望 ${form.expectReturn}%`, aiOut || ruleBuyText(top));
@@ -172,7 +192,10 @@ function sellPane(el) {
   if (!held.length) { el.innerHTML = '<div class="card empty">目前沒有持股。先到「持股」新增交易紀錄。</div>'; return null; }
   el.innerHTML = `<div class="small muted" style="margin:0 4px 8px">建議等級：${term('續抱')}、${term('減碼', '考慮減碼')}、建議出場　${info('停利')}${info('停損')}${info('移動停利')}</div>
     <div class="card flush"><ul class="list" id="slist"><li class="empty">分析持股中…</li></ul></div>
-    <button class="btn primary block" id="sgo" style="margin-top:4px" disabled>${aiReady() ? 'AI 分析全部持股賣出時機' : '設定本地 AI 後可取得 AI 建議'}</button>
+    <div class="btn-row two" style="margin-top:4px">
+      <button class="btn danger" id="sstop" disabled>中止</button>
+      <button class="btn primary" id="sgo" disabled>${aiReady() ? 'AI 分析賣出時機' : '請先設定本地 AI'}</button>
+    </div>
     <div id="sprog"></div>
     <div id="sres" style="margin-top:12px"></div>`;
 
@@ -181,14 +204,17 @@ function sellPane(el) {
     const t = getTask('sell'), btn = $('#sgo'), prog = $('#sprog'), out = $('#sres');
     if (!btn) return;
     btn.disabled = !aiReady() || !rows || t?.status === 'running';
+    $('#sstop').disabled = t?.status !== 'running';
     if (t?.status === 'running') {
-      btn.innerHTML = '<span class="spinner"></span> 分析中（可切換到其他頁面）';
+      btn.innerHTML = '<span class="spinner"></span> 分析中';
       prog.innerHTML = `<div class="progress"><i style="width:${t.progress.pct}%"></i></div><div class="small muted">${esc(t.progress.text)}</div>`;
       return;
     }
-    btn.textContent = !aiReady() ? '設定本地 AI 後可取得 AI 建議' : t?.status === 'done' ? '重新分析賣出時機' : 'AI 分析全部持股賣出時機';
+    btn.textContent = !aiReady() ? '請先設定本地 AI' : t?.status === 'done' ? '重新分析' : 'AI 分析賣出時機';
     prog.innerHTML = '';
     if (t?.status === 'error') out.innerHTML = `<div class="status-line err">${esc(t.error)}</div>`;
+    if (t?.status === 'cancelled') out.innerHTML = '<div class="small muted">已中止分析</div>';
+    if (t?.cancelledAt) prog.innerHTML = '<div class="small muted" style="margin:8px 4px 0">已中止，顯示上次分析結果</div>';
     if (t?.status === 'done' && out.dataset.at !== String(t.at)) {
       out.innerHTML = `<div class="card"><h2>AI 賣出時機分析 <span class="small muted" style="margin-left:auto;font-weight:500">${timeStr(t.at)}</span></h2><div class="md" id="sell-md"></div></div><div class="disclaimer">AI 參考意見，非投資建議。</div>`;
       mdWithTerms($('#sell-md'), t.result);
@@ -225,13 +251,15 @@ function sellPane(el) {
     if (!rows) return;
     const snapshot = rows.map((r) => ({ p: r.p, a: r.a, price: r.price, target: r.target, pnl: r.sig.pnl }));
     $('#sres').dataset.at = '';
-    runTask('sell', { label: 'AI 賣出時機分析', route: '#/advisor/sell' }, (progress) => sellJob(snapshot, progress));
+    runTask('sell', { label: 'AI 賣出時機分析', route: '#/advisor/sell' }, (progress, ctl) => sellJob(snapshot, progress, ctl));
+  };
+  $('#sstop').onclick = () => { cancelTask('sell'); toast('已中止分析');
   };
   paint();
   return subscribe((key) => key === 'sell' && paint());
 }
 
-async function sellJob(rows, progress) {
+async function sellJob(rows, progress, ctl) {
   progress('本地 AI 分析持股中…約 1–2 分鐘，可先瀏覽其他頁面', 30);
   const f = store.get().advisorForm;
   const today = new Date();
@@ -245,7 +273,7 @@ ${rows.map((r) => {
 ## 總結（表格：代號｜名稱｜建議（續抱/加碼/分批賣出/全部賣出）｜建議賣出價位或條件｜移動停利/停損價）
 ## 各檔說明（引用指標、說明短中長期觀點）
 ## 整體持股風險與調整建議`;
-  const txt = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { onRetry: () => progress('連線被中斷，已自動重新送出…') });
+  const txt = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { signal: ctl, onRetry: () => progress('連線被中斷，已自動重新送出…') });
   pushHistory('賣出時機', `${rows.length} 檔持股`, txt);
   return txt;
 }
