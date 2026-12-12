@@ -6,7 +6,7 @@ const defaults = () => ({
   watchlist: ['2330', '0050', '2317', '2454', '2308'],
   txs: [], // 交易紀錄 {id, code, name, side, date, price, shares, fee, tax, note}
   targets: {}, // 個股停利/停損 {code: {tp, sl}}
-  ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.2, insecure: false, noThink: false, verifiedAt: 0 },
+  ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.2, insecure: false, noThink: false, maxTokens: 32768, verifiedAt: 0 },
   tempMigrated: true,
   aiHistory: [], // 已驗證並套用過的連線 {url, model, insecure, at}，不存 API Key
   autoUpdate: true,

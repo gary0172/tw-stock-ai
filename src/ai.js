@@ -103,8 +103,9 @@ function extract(j) {
   return { content, reasoning: String(reasoning).trim(), finish: ch.finish_reason };
 }
 
-export async function chat(messages, { maxTokens = 8192 } = {}) {
+export async function chat(messages, opts = {}) {
   const a = store.get().ai;
+  const maxTokens = opts.maxTokens || Number(a.maxTokens) || 32768;
   if (!aiReady()) throw new Error('尚未設定本地 AI，請到「設定」完成驗證');
   const call = (noThink, tokens) => request(`${a.baseUrl}/chat/completions`, {
     method: 'POST', apiKey: a.apiKey, timeout: 600000, insecure: !!a.insecure,
@@ -119,7 +120,7 @@ export async function chat(messages, { maxTokens = 8192 } = {}) {
   let r = extract(await call(noThink, maxTokens));
   if (!r.content && !noThink) {
     // 第一次沒有正式回答：關閉思考、加大上限再試一次
-    r = { ...extract(await call(true, Math.max(maxTokens, 12000))), firstReasoning: r.reasoning, firstFinish: r.finish };
+    r = { ...extract(await call(true, maxTokens)), firstReasoning: r.reasoning, firstFinish: r.finish };
   }
   if (r.content) return r.content;
   const why = (r.finish || r.firstFinish) === 'length'

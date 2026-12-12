@@ -41,6 +41,8 @@ export function settingsView(view) {
         <div><b style="font-size:14px">${term('關閉推理模型思考')}</b><div class="small muted">Nemotron、Qwen3、DeepSeek-R1 等推理模型適用：回答更快、避免出現「模型沒有回應內容」</div></div>
         <input type="checkbox" id="nothink" ${ai.noThink ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--accent)">
       </div>
+      <label class="field"><span>${term('最大輸出 tokens')}</span>
+        <select class="input" id="maxtok">${[4096, 8192, 16384, 32768].map((n) => `<option value="${n}" ${(Number(ai.maxTokens) || 32768) === n ? 'selected' : ''}>${n.toLocaleString()}${n === 32768 ? '（預設）' : ''}</option>`).join('')}</select></label>
       <label class="field"><span>${term('Temperature')}：<b id="tv">${draft.temperature}</b>（越低越保守穩定）</span><input type="range" id="temp" min="0" max="1" step="0.1" value="${draft.temperature}" style="width:100%"></label>
       <div id="vstatus"></div>
       <div class="grid2"><button class="btn" id="verify">驗證連線</button><button class="btn primary" id="apply" disabled>套用設定</button></div>
@@ -110,6 +112,7 @@ export function settingsView(view) {
   v('insecure').onchange = () => { invalidate(); status('info', '連線方式已變更，請重新驗證'); };
   v('model').onchange = () => { invalidate(); status('info', '模型已變更，請重新驗證'); };
   v('nothink').onchange = () => { store.set({ ai: { ...store.get().ai, noThink: v('nothink').checked } }); toast(v('nothink').checked ? '已關閉模型思考' : '已開啟模型思考'); };
+  v('maxtok').onchange = () => { store.set({ ai: { ...store.get().ai, maxTokens: +v('maxtok').value } }); toast('已儲存'); };
   v('temp').oninput = () => (v('tv').textContent = v('temp').value);
   v('eye').onclick = () => (v('key').type = v('key').type === 'password' ? 'text' : 'password');
 
@@ -142,7 +145,7 @@ export function settingsView(view) {
     if (!verified || verified.model !== v('model').value || verified.insecure !== v('insecure').checked) return status('err', '請先驗證目前的設定');
     const hist = [{ url: verified.base, model: verified.model, insecure: verified.insecure, at: Date.now() },
       ...(store.get().aiHistory || []).filter((x) => x.url !== verified.base)].slice(0, 8);
-    store.set({ aiHistory: hist, ai: { baseUrl: verified.base, apiKey: verified.apiKey, model: verified.model, insecure: verified.insecure, noThink: v('nothink').checked, temperature: +v('temp').value, verifiedAt: Date.now() } });
+    store.set({ aiHistory: hist, ai: { baseUrl: verified.base, apiKey: verified.apiKey, model: verified.model, insecure: verified.insecure, noThink: v('nothink').checked, maxTokens: +v('maxtok').value, temperature: +v('temp').value, verifiedAt: Date.now() } });
     toast('已套用 AI 設定');
     settingsView(view);
   };
