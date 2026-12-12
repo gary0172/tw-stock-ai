@@ -4,6 +4,7 @@ import { store } from '../store.js';
 import { miniChart } from '../charts.js';
 import { setTopbar, ICONS, esc, fmtP, fmtPct, cls, sign, fmt, fmtBig, $ } from '../ui.js';
 import { openSearch } from '../components.js';
+import { term, info } from '../glossary.js';
 
 let rankTab = 'value';
 
@@ -16,17 +17,18 @@ export async function marketView(view, ctx) {
 
   view.innerHTML = `
     <div class="card index-card" id="taiex">
-      <div class="name">加權指數 TAIEX</div>
+      <div class="name">${term('加權指數', '加權指數 TAIEX')}</div>
       <div class="skeleton" style="height:36px;width:60%;margin:6px 0"></div>
       <div class="mini-chart" id="taiex-chart"></div>
     </div>
     <div class="index-strip" id="strip"></div>
-    <div class="section-title">自選股 <a class="more" id="add-watch">＋ 新增</a></div>
+    <div class="section-title">自選股 ${info('自選股')} <a class="more" id="add-watch">＋ 新增</a></div>
     <div class="card flush"><ul class="list" id="watch"><li class="empty">載入中…</li></ul></div>
-    <div class="section-title">盤後排行 <span class="tag" style="margin-left:auto">上市</span></div>
+    <div class="section-title">盤後排行 ${info('盤後排行')} <span class="tag" style="margin-left:auto">${term('上市')}</span></div>
     <div class="seg" id="rank-tab" style="margin-bottom:10px">
       <button data-v="value">成交值</button><button data-v="gain">漲幅</button><button data-v="loss">跌幅</button><button data-v="volume">成交量</button>
     </div>
+    <div class="small muted" style="margin:-4px 4px 10px">${term('成交值')}　${term('漲跌幅')}　${term('成交量')}</div>
     <div class="card flush"><ul class="list" id="rank"><li class="empty">載入中…</li></ul></div>`;
 
   $('#add-watch').onclick = () => openSearch((s) => {
@@ -51,7 +53,7 @@ export async function marketView(view, ctx) {
       $('#strip').innerHTML = [
         o && { n: '櫃買指數', q: o },
         q['0050'] && { n: '元大台灣50', q: q['0050'] },
-      ].filter(Boolean).map((x) => `<div class="card"><div class="small muted">${x.n}</div>
+      ].filter(Boolean).map((x) => `<div class="card"><div class="small muted">${x.n === '櫃買指數' ? term('櫃買指數') : x.n === '元大台灣50' ? term('ETF', '元大台灣50') : x.n}</div>
         <div class="val num ${cls(x.q.change)}">${fmt(x.q.price)}</div><div class="small num ${cls(x.q.change)}">${sign(x.q.change)}${fmt(x.q.change)} (${fmtPct(x.q.pct)})</div></div>`).join('');
       const { bars: b } = await bars('t00', '1d', '5m');
       const chartEl = $('#taiex-chart');

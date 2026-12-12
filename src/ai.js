@@ -96,7 +96,7 @@ export async function chat(messages, { maxTokens = 2500 } = {}) {
   if (!aiReady()) throw new Error('尚未設定本地 AI，請到「設定」完成驗證');
   const j = await request(`${a.baseUrl}/chat/completions`, {
     method: 'POST', apiKey: a.apiKey, timeout: 300000, insecure: !!a.insecure,
-    body: { model: a.model, messages, temperature: Number(a.temperature) || 0.4, max_tokens: maxTokens, stream: false },
+    body: { model: a.model, messages, temperature: Number.isFinite(Number(a.temperature)) ? Number(a.temperature) : 0.2, max_tokens: maxTokens, stream: false },
   });
   return stripThink(j.choices?.[0]?.message?.content || '（模型沒有回應內容）');
 }

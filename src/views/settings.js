@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { probeModels, testChat, normalizeBase } from '../ai.js';
 import { applyTheme } from '../theme.js';
 import { checkUpdate } from '../updater.js';
+import { term } from '../glossary.js';
 import { APP_VERSION, isNative } from '../native.js';
 import { setTopbar, esc, $, toast, openSheet, closeSheet } from '../ui.js';
 
@@ -30,10 +31,10 @@ export function settingsView(view) {
         <div class="input-group"><input class="input" id="key" type="password" autocomplete="off" value="${esc(draft.apiKey)}" placeholder="sk-..."><button class="btn" id="eye" style="flex:none;width:56px">👁</button></div></label>
       <label class="field"><span>模型</span><select class="input" id="model">${models.map((m) => `<option ${m === draft.model ? 'selected' : ''}>${esc(m)}</option>`).join('') || '<option value="">請先驗證連線</option>'}</select></label>
       <div class="switch-row" style="border:0;padding:0 0 14px">
-        <div><b style="font-size:14px">信任自簽憑證</b><div class="small muted">HTTPS 自架伺服器（llama.cpp --ssl）使用，僅套用於此 AI 網址</div></div>
+        <div><b style="font-size:14px">${term('信任自簽憑證')}</b><div class="small muted">HTTPS 自架伺服器（llama.cpp --ssl）使用，僅套用於此 AI 網址</div></div>
         <input type="checkbox" id="insecure" ${draft.insecure ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--accent)">
       </div>
-      <label class="field"><span>Temperature：<b id="tv">${draft.temperature}</b>（越低越保守穩定）</span><input type="range" id="temp" min="0" max="1" step="0.1" value="${draft.temperature}" style="width:100%"></label>
+      <label class="field"><span>${term('Temperature')}：<b id="tv">${draft.temperature}</b>（越低越保守穩定）</span><input type="range" id="temp" min="0" max="1" step="0.1" value="${draft.temperature}" style="width:100%"></label>
       <div id="vstatus"></div>
       <div class="grid2"><button class="btn" id="verify">驗證連線</button><button class="btn primary" id="apply" disabled>套用設定</button></div>
       ${ai.verifiedAt ? '<button class="btn danger block" id="clear-ai" style="margin-top:10px">清除 AI 設定</button>' : ''}
@@ -53,10 +54,10 @@ export function settingsView(view) {
     <div class="section-title">交易成本與預設停利停損</div>
     <div class="card">
       <div class="grid2">
-        <label class="field"><span>手續費折數</span><input class="input num" id="disc" type="number" step="0.05" inputmode="decimal" value="${s.prefs.feeDiscount}"></label>
+        <label class="field"><span>${term('手續費折數')}</span><input class="input num" id="disc" type="number" step="0.05" inputmode="decimal" value="${s.prefs.feeDiscount}"></label>
         <label class="field"><span>最低手續費</span><input class="input num" id="minfee" type="number" inputmode="numeric" value="${s.prefs.minFee}"></label>
-        <label class="field"><span>預設停利 %</span><input class="input num" id="tp" type="number" inputmode="decimal" value="${s.prefs.takeProfit}"></label>
-        <label class="field"><span>預設停損 %</span><input class="input num" id="sl" type="number" inputmode="decimal" value="${s.prefs.stopLoss}"></label>
+        <label class="field"><span>預設${term('停利')} %</span><input class="input num" id="tp" type="number" inputmode="decimal" value="${s.prefs.takeProfit}"></label>
+        <label class="field"><span>預設${term('停損')} %</span><input class="input num" id="sl" type="number" inputmode="decimal" value="${s.prefs.stopLoss}"></label>
       </div>
       <p class="small muted" style="margin:0">手續費 = 成交金額 × 0.1425% × 折數；賣出交易稅：股票 0.3%、ETF 0.1%</p>
     </div>
@@ -115,7 +116,7 @@ export function settingsView(view) {
   };
   v('clear-ai')?.addEventListener('click', () => {
     if (!confirm('清除本地 AI 設定？')) return;
-    store.set({ ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.4, insecure: false, verifiedAt: 0 } });
+    store.set({ ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.2, insecure: false, verifiedAt: 0 } });
     settingsView(view);
   });
   // Temperature 不影響連線，已驗證狀態下可直接儲存

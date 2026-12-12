@@ -4,6 +4,7 @@ import { store, positions } from '../store.js';
 import { donut, PALETTE } from '../charts.js';
 import { setTopbar, ICONS, esc, fmt, fmtPct, fmtInt, fmtBig, fmtP, cls, sign, $ } from '../ui.js';
 import { openTxForm } from '../components.js';
+import { term, info } from '../glossary.js';
 
 let tab = 'holdings';
 
@@ -27,7 +28,8 @@ export async function portfolioView(view, ctx) {
 
   view.innerHTML = `<div class="card summary" id="sum"><div class="skeleton" style="height:90px"></div></div>
     <div class="card" id="alloc" style="display:none"></div>
-    <div class="seg" id="ptab" style="margin:14px 0 10px"><button data-v="holdings">持股</button><button data-v="txs">交易紀錄</button><button data-v="closed">已出清</button></div>
+    <div class="small muted" style="margin:14px 4px 0">${term('均價')}　${term('未實現損益')}　${term('報酬率')}　${term('張')}</div>
+    <div class="seg" id="ptab" style="margin:8px 0 10px"><button data-v="holdings">持股</button><button data-v="txs">交易紀錄</button><button data-v="closed">已出清</button></div>
     <div class="card flush"><ul class="list" id="plist"></ul></div>`;
 
   let q = {};
@@ -46,20 +48,20 @@ export async function portfolioView(view, ctx) {
   const pnl = mv - cost;
 
   $('#sum').innerHTML = `
-    <div class="small muted">總市值（TWD）</div>
+    <div class="small muted">總${term('市值')}（TWD）</div>
     <div class="big num">${fmtInt(mv)}</div>
     <div class="num ${cls(pnl)}" style="font-weight:700">${sign(pnl)}${fmtInt(pnl)}（${fmtPct(cost ? (pnl / cost) * 100 : 0)}）</div>
     <div class="grid3 kv" style="margin-top:14px">
-      <div><span>今日損益</span><b class="${cls(dayPnl)}">${sign(dayPnl)}${fmtInt(dayPnl)}</b></div>
-      <div><span>投入成本</span><b>${fmtBig(cost)}</b></div>
-      <div><span>已實現</span><b class="${cls(realized)}">${sign(realized)}${fmtBig(realized)}</b></div>
+      <div><span>${term('今日損益')}</span><b class="${cls(dayPnl)}">${sign(dayPnl)}${fmtInt(dayPnl)}</b></div>
+      <div><span>${term('投入成本')}</span><b>${fmtBig(cost)}</b></div>
+      <div><span>${term('已實現損益', '已實現')}</span><b class="${cls(realized)}">${sign(realized)}${fmtBig(realized)}</b></div>
     </div>`;
 
   if (rows.length) {
     const top = rows.slice(0, 6), rest = rows.slice(6).reduce((a, r) => a + r.mv, 0);
     const items = [...top.map((r) => ({ label: r.name, value: r.mv })), ...(rest ? [{ label: '其他', value: rest }] : [])];
     $('#alloc').style.display = '';
-    $('#alloc').innerHTML = `<h2>持股配置</h2><div class="donut-wrap">${donut(items)}
+    $('#alloc').innerHTML = `<h2>持股配置 ${info('持股配置')}</h2><div class="donut-wrap">${donut(items)}
       <div class="donut-legend">${items.map((it, i) => `<div><i style="background:${PALETTE[i % PALETTE.length]}"></i><span>${esc(it.label)}</span><b class="num">${((it.value / mv) * 100).toFixed(1)}%</b></div>`).join('')}</div></div>`;
   }
 

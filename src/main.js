@@ -9,6 +9,8 @@ import { portfolioView } from './views/portfolio.js';
 import { advisorView } from './views/advisor.js';
 import { settingsView } from './views/settings.js';
 import { autoCheck } from './updater.js';
+import { closeTerm } from './glossary.js';
+import { updateBadge } from './tasks.js';
 
 applyTheme();
 
@@ -26,6 +28,7 @@ function dispose() { disposers.forEach((d) => { try { d(); } catch { /* 忽略 *
 async function route() {
   dispose();
   closeSheet();
+  closeTerm();
   const [, page = 'market', arg] = (location.hash || '#/market').split('/');
   const view = $('#view');
   view.innerHTML = '';
@@ -36,7 +39,7 @@ async function route() {
   try {
     if (page === 'stock' && arg) await stockView(view, ctx, decodeURIComponent(arg));
     else if (page === 'portfolio') await portfolioView(view, ctx);
-    else if (page === 'advisor') await advisorView(view, ctx);
+    else if (page === 'advisor') await advisorView(view, ctx, arg);
     else if (page === 'settings') settingsView(view, ctx);
     else await marketView(view, ctx);
   } catch (e) {
@@ -48,6 +51,7 @@ window.addEventListener('hashchange', route);
 // 切換主題時重繪目前頁面，讓圖表套用新配色
 onThemeChange(() => route());
 route();
+updateBadge();
 autoCheck();
 
 // 市場頁每 30 秒刷新（App 在前景時）
@@ -58,7 +62,7 @@ setInterval(() => {
 
 if (Capacitor.isNativePlatform()) {
   App.addListener('backButton', () => {
-    if (closeSheet()) return;
+    if (closeTerm() || closeSheet()) return;
     const page = (location.hash || '#/market').split('/')[1];
     if (page === 'stock') history.back();
     else if (page && page !== 'market') location.hash = '#/market';

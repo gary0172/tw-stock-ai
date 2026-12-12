@@ -6,7 +6,8 @@ const defaults = () => ({
   watchlist: ['2330', '0050', '2317', '2454', '2308'],
   txs: [], // 交易紀錄 {id, code, name, side, date, price, shares, fee, tax, note}
   targets: {}, // 個股停利/停損 {code: {tp, sl}}
-  ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.4, insecure: false, verifiedAt: 0 },
+  ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.2, insecure: false, verifiedAt: 0 },
+  tempMigrated: true,
   autoUpdate: true,
   skipVersion: '',
   prefs: {
@@ -25,6 +26,7 @@ function load() {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!raw) return defaults();
     const d = defaults();
+    if (!raw.tempMigrated) { if (raw.ai && raw.ai.temperature === 0.4) raw.ai.temperature = 0.2; raw.tempMigrated = true; localStorage.setItem(KEY, JSON.stringify(raw)); }
     return { ...d, ...raw, ai: { ...d.ai, ...raw.ai }, prefs: { ...d.prefs, ...raw.prefs }, advisorForm: { ...d.advisorForm, ...raw.advisorForm } };
   } catch {
     return defaults();

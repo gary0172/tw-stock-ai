@@ -1,6 +1,7 @@
 // 共用元件：搜尋、新增交易
 import { searchStocks, quotes } from './api.js';
 import { store, uid, calcFee, calcTax } from './store.js';
+import { term } from './glossary.js';
 import { openSheet, closeSheet, esc, fmtP, fmtPct, cls, toast, today, $, fmtInt } from './ui.js';
 
 export function openSearch(onPick) {
@@ -52,7 +53,7 @@ export function openTxForm({ code = '', name = '', side = 'buy', tx = null, onSa
       <label class="field"><span>成交日期</span><input class="input" type="date" id="date" value="${esc(t.date)}" /></label>
       <label class="field"><span>成交價</span><input class="input num" id="price" type="number" step="0.01" inputmode="decimal" value="${esc(t.price)}" /></label>
     </div>
-    <label class="field"><span>股數（1 張 = 1,000 股）</span>
+    <label class="field"><span>股數（1 ${term('張')} = 1,000 股，不足 1 張為${term('零股')}）</span>
       <input class="input num" id="shares" type="number" inputmode="numeric" value="${esc(t.shares)}" />
       <div class="chips" style="margin-top:8px">
         <button class="chip" data-add="1">+1 股</button><button class="chip" data-add="100">+100</button>
@@ -60,8 +61,8 @@ export function openTxForm({ code = '', name = '', side = 'buy', tx = null, onSa
       </div>
     </label>
     <div class="grid2">
-      <label class="field"><span>手續費（自動估算）</span><input class="input num" id="fee" type="number" inputmode="numeric" value="${esc(t.fee)}" /></label>
-      <label class="field"><span>交易稅</span><input class="input num" id="tax" type="number" inputmode="numeric" value="${esc(t.tax)}" /></label>
+      <label class="field"><span>${term('手續費')}（自動估算）</span><input class="input num" id="fee" type="number" inputmode="numeric" value="${esc(t.fee)}" /></label>
+      <label class="field"><span>${term('交易稅')}</span><input class="input num" id="tax" type="number" inputmode="numeric" value="${esc(t.tax)}" /></label>
     </div>
     <label class="field"><span>備註</span><input class="input" id="note" value="${esc(t.note)}" placeholder="例如：存股、波段" /></label>
     <div class="row between small muted" style="margin:-4px 2px 14px"><span>交易總額</span><b class="num" id="total" style="color:var(--text);font-size:16px">—</b></div>

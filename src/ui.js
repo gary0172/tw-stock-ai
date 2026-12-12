@@ -22,10 +22,12 @@ export function fmtBig(v) {
 export const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
 let toastTimer;
-export function toast(msg, ms = 2200) {
+export function toast(msg, ms = 2200, onClick = null) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('show');
+  el.classList.toggle('clickable', !!onClick);
+  el.onclick = onClick ? () => { el.classList.remove('show'); onClick(); } : null;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
