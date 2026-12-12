@@ -1,6 +1,13 @@
 package com.gary0172.twstockai;
 
+import android.Manifest;
+import android.app.NotificationManager;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.view.WindowManager;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -41,6 +48,73 @@ import javax.net.ssl.X509TrustManager;
  */
 @CapacitorPlugin(name = "NativeBridge")
 public class NativeBridgePlugin extends Plugin {
+
+    // 由通知點擊帶入、等待前端讀取的頁面路徑
+    static volatile String pendingRoute = null;
+
+    /* ===== 背景保持：前景服務 + 喚醒鎖 + Wi-Fi 鎖 ===== */
+    @PluginMethod
+    public void startKeepAlive(PluginCall call) {
+        Context ctx = getContext();
+        Intent i = new Intent(ctx, AiForegroundService.class);
+        i.putExtra("text", call.getString("text", "AI 分析中…"));
+        try {
+            ContextCompat.startForegroundService(ctx, i);
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    @PluginMethod
+    public void stopKeepAlive(PluginCall call) {
+        Context ctx = getContext();
+        ctx.stopService(new Intent(ctx, AiForegroundService.class));
+        call.resolve();
+    }
+
+    // 完成通知（App 不在前景時使用），點擊後開啟對應頁面
+    @PluginMethod
+    public void notifyDone(PluginCall call) {
+        Context ctx = getContext();
+        AiForegroundService.ensureChannels(ctx);
+        String route = call.getString("route");
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, AiForegroundService.CH_DONE)
+                .setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentTitle(call.getString("title", "AI 分析完成"))
+                .setContentText(call.getString("text", "點此查看結果"))
+                .setAutoCancel(true)
+                .setContentIntent(AiForegroundService.openApp(ctx, route));
+        try {
+            ctx.getSystemService(NotificationManager.class).notify(route == null ? AiForegroundService.ID_DONE : route.hashCode(), b.build());
+        } catch (SecurityException e) { /* 未允許通知 */ }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(getActivity(), new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7103);
+        }
+        call.resolve();
+    }
+
+    // 分析中螢幕不自動休眠
+    @PluginMethod
+    public void keepScreenOn(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void consumeRoute(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("route", pendingRoute);
+        pendingRoute = null;
+        call.resolve(r);
+    }
 
     private static SSLSocketFactory trustAllFactory() throws Exception {
         TrustManager[] tm = new TrustManager[]{ new X509TrustManager() {

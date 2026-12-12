@@ -11,6 +11,7 @@ import { settingsView } from './views/settings.js';
 import { autoCheck } from './updater.js';
 import { closeTerm } from './glossary.js';
 import { updateBadge } from './tasks.js';
+import { NativeBridge } from './native.js';
 
 applyTheme();
 
@@ -62,7 +63,10 @@ setInterval(() => {
 }, 30000);
 
 if (Capacitor.isNativePlatform()) {
-  App.addListener('resume', () => autoCheck({ resume: true })); // 從背景切回 App
+  // 點「分析完成」通知開啟 App 時，跳到結果頁
+  const openPendingRoute = () => NativeBridge.consumeRoute().then((r) => { if (r?.route && location.hash !== r.route) location.hash = r.route; }).catch(() => {});
+  openPendingRoute();
+  App.addListener('resume', () => { openPendingRoute(); autoCheck({ resume: true }); }); // 從背景切回 App
   App.addListener('backButton', () => {
     if (closeTerm() || closeSheet()) return;
     const page = (location.hash || '#/market').split('/')[1];

@@ -117,10 +117,25 @@ export async function chat(messages, opts = {}) {
     },
   });
   const noThink = !!a.noThink;
-  let r = extract(await call(noThink, maxTokens));
+  // 連線被系統中斷（休眠、切換網路）時，等 App 回到前景後自動重送一次
+  const retryable = (e) => /SocketException|connection abort|Connection reset|EOFException|unexpected end|SocketTimeout|逾時|無法連線|Failed to fetch/i.test(e?.message || '');
+  const waitVisible = () => (document.hidden ? new Promise((ok) => {
+    const h = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', h); ok(); } };
+    document.addEventListener('visibilitychange', h);
+  }) : Promise.resolve());
+  const callRetry = async (nt, tokens) => {
+    try { return await call(nt, tokens); } catch (e) {
+      if (!retryable(e)) throw e;
+      opts.onRetry?.();
+      await waitVisible();
+      await new Promise((ok) => setTimeout(ok, 1500));
+      return call(nt, tokens);
+    }
+  };
+  let r = extract(await callRetry(noThink, maxTokens));
   if (!r.content && !noThink) {
-    // 第一次沒有正式回答：關閉思考、加大上限再試一次
-    r = { ...extract(await call(true, maxTokens)), firstReasoning: r.reasoning, firstFinish: r.finish };
+    // 第一次沒有正式回答：關閉思考再試一次
+    r = { ...extract(await callRetry(true, maxTokens)), firstReasoning: r.reasoning, firstFinish: r.finish };
   }
   if (r.content) return r.content;
   const why = (r.finish || r.firstFinish) === 'length'

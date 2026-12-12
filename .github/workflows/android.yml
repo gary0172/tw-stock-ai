@@ -73,7 +73,12 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           # 允許 HTTP、信任使用者 CA、允許安裝更新 APK
           sed -i 's/<application/<application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml\/network_security_config"/' $M
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' $M
+          for P in REQUEST_INSTALL_PACKAGES FOREGROUND_SERVICE FOREGROUND_SERVICE_DATA_SYNC POST_NOTIFICATIONS WAKE_LOCK; do
+            sed -i "/<application/i \    <uses-permission android:name=\"android.permission.$P\" />" $M
+          done
+          # AI 分析前景服務
+          sed -i 's#</application>#    <service android:name=".AiForegroundService" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>#' $M
+          grep -n "uses-permission\|AiForegroundService" $M
           mkdir -p android/app/src/main/res/xml
           cp android-res/network_security_config.xml android/app/src/main/res/xml/
           # 自訂原生外掛（HTTPS 自簽憑證、App 更新）

@@ -1,6 +1,22 @@
 // 背景 AI 任務管理：任務與頁面生命週期脫鉤，切頁、進個股都不會中斷
 // 頁面只「訂閱」任務狀態；離開頁面時取消訂閱，任務本身繼續執行
 import { toast } from './ui.js';
+import { NativeBridge, isNative } from './native.js';
+
+/* ===== 背景保持：分析期間啟動前景服務、螢幕常亮；全部完成後關閉 ===== */
+async function keepAlive(on, label) {
+  if (!isNative) return;
+  try {
+    if (on) {
+      if (!localStorage.getItem('twsa:notifAsked')) { localStorage.setItem('twsa:notifAsked', '1'); await NativeBridge.requestNotificationPermission(); }
+      await NativeBridge.startKeepAlive({ text: `${label} 進行中…鎖定螢幕也會繼續` });
+      await NativeBridge.keepScreenOn({ on: true });
+    } else {
+      await NativeBridge.stopKeepAlive();
+      await NativeBridge.keepScreenOn({ on: false });
+    }
+  } catch { /* 舊版原生層沒有這些方法時略過 */ }
+}
 
 const SAVE_KEY = 'twsa:tasks';
 const tasks = new Map(); // key -> {key, label, status: running|done|error, progress:{text,pct}, result, error, at, route, seen}
@@ -48,6 +64,7 @@ export function runTask(key, { label, route }, fn) {
   const t = { key, label, route, status: 'running', progress: { text: '準備中…', pct: 2 }, result: null, error: null, at: Date.now(), seen: false };
   tasks.set(key, t);
   emit(key);
+  keepAlive(true, label);
   const progress = (text, pct) => { t.progress = { text, pct: pct ?? t.progress.pct }; emit(key); };
   fn(progress).then((result) => {
     Object.assign(t, { status: 'done', result, at: Date.now() });
@@ -56,12 +73,20 @@ export function runTask(key, { label, route }, fn) {
   }).catch((e) => {
     Object.assign(t, { status: 'error', error: e?.message || String(e), at: Date.now() });
     notify(t, `${label} 失敗：${t.error}`);
-  }).finally(() => emit(key));
+  }).finally(() => {
+    emit(key);
+    if (!anyRunning()) keepAlive(false);
+  });
   return t;
 }
 
 // 使用者不在該頁時，跳出可點擊的通知
 function notify(t, msg) {
+  // App 在背景（鎖螢幕或切到別的 App）：用系統通知，點擊直接開啟結果頁
+  if (isNative && document.hidden) {
+    NativeBridge.notifyDone({ title: msg, text: '點此查看結果', route: t.route }).catch(() => {});
+    return;
+  }
   const onPage = t.route && location.hash.startsWith(t.route);
   if (onPage) { t.seen = true; return; }
   toast(`${msg}　點此查看`, 6000, t.route ? () => { location.hash = t.route; } : null);

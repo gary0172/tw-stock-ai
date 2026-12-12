@@ -141,7 +141,7 @@ ${top.map((c) => `- ${c.code} ${c.name}：${metricsText(c.a)}`).join('\n')}
 ## 各檔理由（每檔 2–3 點，引用上面指標）
 ## 資金配置與分批策略（依我的資金計算張數/股數，台股 1 張 = 1000 股，可零股）
 ## 風險提示`;
-    aiOut = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]);
+    aiOut = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { onRetry: () => progress('連線被中斷，已自動重新送出…') });
   }
   progress('完成', 100);
   pushHistory('買進建議', `${H[form.horizon]}・${R[form.risk]}・期望 ${form.expectReturn}%`, aiOut || ruleBuyText(top));
@@ -245,7 +245,7 @@ ${rows.map((r) => {
 ## 總結（表格：代號｜名稱｜建議（續抱/加碼/分批賣出/全部賣出）｜建議賣出價位或條件｜移動停利/停損價）
 ## 各檔說明（引用指標、說明短中長期觀點）
 ## 整體持股風險與調整建議`;
-  const txt = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]);
+  const txt = await chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { onRetry: () => progress('連線被中斷，已自動重新送出…') });
   pushHistory('賣出時機', `${rows.length} 檔持股`, txt);
   return txt;
 }
