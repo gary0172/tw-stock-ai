@@ -91,14 +91,43 @@ export const aiReady = () => {
   return !!(a.baseUrl && a.model && a.verifiedAt);
 };
 
-export async function chat(messages, { maxTokens = 2500 } = {}) {
+// 推理模型（Nemotron、Qwen3、DeepSeek-R1…）會先輸出思考內容，思考過長時會吃光 max_tokens 導致正式回答為空
+// 處理：放寬上限；回答為空時自動關閉思考重試一次；仍為空則改顯示思考內容並說明原因
+function extract(j) {
+  const ch = j.choices?.[0] || {};
+  const msg = ch.message || {};
+  const raw = typeof msg.content === 'string' ? msg.content : '';
+  let content = stripThink(raw);
+  if (/<think>/i.test(content)) content = ''; // 思考未結束就被截斷
+  const reasoning = msg.reasoning_content || msg.reasoning || (raw.match(/<think>([\s\S]*?)(<\/think>|$)/i)?.[1] ?? '');
+  return { content, reasoning: String(reasoning).trim(), finish: ch.finish_reason };
+}
+
+export async function chat(messages, { maxTokens = 8192 } = {}) {
   const a = store.get().ai;
   if (!aiReady()) throw new Error('尚未設定本地 AI，請到「設定」完成驗證');
-  const j = await request(`${a.baseUrl}/chat/completions`, {
-    method: 'POST', apiKey: a.apiKey, timeout: 300000, insecure: !!a.insecure,
-    body: { model: a.model, messages, temperature: Number.isFinite(Number(a.temperature)) ? Number(a.temperature) : 0.2, max_tokens: maxTokens, stream: false },
+  const call = (noThink, tokens) => request(`${a.baseUrl}/chat/completions`, {
+    method: 'POST', apiKey: a.apiKey, timeout: 600000, insecure: !!a.insecure,
+    body: {
+      model: a.model, messages, stream: false, max_tokens: tokens,
+      temperature: Number.isFinite(Number(a.temperature)) ? Number(a.temperature) : 0.2,
+      // llama.cpp / vLLM 支援以 chat template 參數關閉思考；不支援的伺服器會忽略
+      ...(noThink ? { chat_template_kwargs: { enable_thinking: false, thinking: false } } : {}),
+    },
   });
-  return stripThink(j.choices?.[0]?.message?.content || '（模型沒有回應內容）');
+  const noThink = !!a.noThink;
+  let r = extract(await call(noThink, maxTokens));
+  if (!r.content && !noThink) {
+    // 第一次沒有正式回答：關閉思考、加大上限再試一次
+    r = { ...extract(await call(true, Math.max(maxTokens, 12000))), firstReasoning: r.reasoning, firstFinish: r.finish };
+  }
+  if (r.content) return r.content;
+  const why = (r.finish || r.firstFinish) === 'length'
+    ? '模型的思考過程用完了輸出長度上限，還沒寫出正式回答。'
+    : '模型只回傳了思考內容，沒有正式回答。';
+  const think = r.reasoning || r.firstReasoning;
+  if (think) return `> ⚠️ ${why}以下為模型的思考摘錄，可到「設定」開啟「關閉推理模型思考」後重試。\n\n${think.slice(-3000)}`;
+  throw new Error(`${why}請到「設定」開啟「關閉推理模型思考」，或在伺服器提高 context 長度（-c）後重試`);
 }
 
 export const SYSTEM_PROMPT = `你是一位專業、審慎的台灣股市分析師，使用繁體中文回答。

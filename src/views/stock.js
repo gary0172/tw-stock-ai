@@ -204,7 +204,7 @@ ${posTxt}
   const el = $('#ai-inline'); if (el) el.dataset.at = '';
   runTask(`stock:${code}`, { label: `${name} AI 分析`, route: `#/stock/${code}` }, async (progress) => {
     progress('本地模型思考中，可先瀏覽其他頁面…', 40);
-    return chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }], { maxTokens: 1800 });
+    return chat([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]);
   });
 }
 
