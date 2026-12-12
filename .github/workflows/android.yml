@@ -1,11 +1,10 @@
 name: Build Android APK
 
-# 推送 main：編譯並上傳 artifact（測試用）
-# 推送 v* 標籤（例如 v1.1）：編譯並發布 GitHub Release，App 內「檢查更新」會讀取最新 Release
+# 推送 main 時，若 package.json 的 appVersion 尚未發布（例如 1.2 → 標籤 v1.2 不存在），
+# 就編譯、簽章並自動建立該版本的 GitHub Release；App 內「檢查更新」讀取最新 Release
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -33,20 +32,22 @@ jobs:
           MAJ=${V%%.*}; MIN=${V#*.}
           echo "VNAME=$V" >> $GITHUB_ENV
           echo "VCODE=$((MAJ * 100 + MIN))" >> $GITHUB_ENV
-          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$V" ]]; then
-            echo "::error::標籤 $GITHUB_REF_NAME 與 package.json appVersion v$V 不一致"; exit 1
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::v$V 已發布，略過（要發新版請把 appVersion +0.1）"; echo "NEW_RELEASE=false" >> $GITHUB_ENV
+          else
+            echo "NEW_RELEASE=true" >> $GITHUB_ENV
           fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Check signing secrets
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
+          if [ "$NEW_RELEASE" != "true" ]; then echo "SIGN_OK=false" >> $GITHUB_ENV; exit 0; fi
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
-            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-              echo "::error::尚未設定 KEYSTORE_B64 / KEYSTORE_PASS secrets（Settings → Secrets and variables → Actions）"; exit 1
-            fi
-            echo "::warning::尚未設定簽章 secrets，略過 APK 編譯"; echo "SIGN_OK=false" >> $GITHUB_ENV; exit 0
+            echo "::error::尚未設定 KEYSTORE_B64 / KEYSTORE_PASS secrets（Settings → Secrets and variables → Actions）"; exit 1
           fi
           echo "SIGN_OK=true" >> $GITHUB_ENV
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -94,9 +95,12 @@ jobs:
           path: tw-stock-ai-v${{ env.VNAME }}.apk
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.SIGN_OK == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VNAME }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           name: 台股 AI v${{ env.VNAME }}
           body_path: release-notes.md
           files: tw-stock-ai-v${{ env.VNAME }}.apk

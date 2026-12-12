@@ -16,8 +16,7 @@
 
 ## 發版流程（每次 +0.1）
 1. 修改 `package.json` 的 `appVersion`（例如 `1.2`）與 `release-notes.md`
-2. 推送後打標籤：`git tag v1.2 && git push origin v1.2`
-3. GitHub Actions 以固定 keystore 簽署並發布 Release（versionCode = 主版號×100+次版號）
+2. 推送到 `main`：GitHub Actions 發現 `v1.2` 尚未發布，就自動編譯、簽署並建立 Release（versionCode = 主版號×100+次版號）
 
 需要的 Actions secrets：`KEYSTORE_B64`、`KEYSTORE_PASS`。keystore 遺失將無法覆蓋更新，請妥善備份。
 
