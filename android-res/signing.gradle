@@ -1,0 +1,17 @@
+// CI 注入：以固定 keystore 簽署 release，確保 App 可覆蓋更新
+android {
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("KS_PATH"))
+            storePassword System.getenv("KEYSTORE_PASS")
+            keyAlias "twstockai"
+            keyPassword System.getenv("KEYSTORE_PASS")
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}

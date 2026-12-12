@@ -6,7 +6,9 @@ const defaults = () => ({
   watchlist: ['2330', '0050', '2317', '2454', '2308'],
   txs: [], // 交易紀錄 {id, code, name, side, date, price, shares, fee, tax, note}
   targets: {}, // 個股停利/停損 {code: {tp, sl}}
-  ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.4, verifiedAt: 0 },
+  ai: { baseUrl: '', apiKey: '', model: '', temperature: 0.4, insecure: false, verifiedAt: 0 },
+  autoUpdate: true,
+  skipVersion: '',
   prefs: {
     feeDiscount: 0.6, // 手續費折數
     minFee: 20, // 最低手續費

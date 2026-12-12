@@ -1,5 +1,6 @@
 // 本地 AI 介接：支援 OpenAI 相容 API（Ollama /v1、LM Studio、vLLM、llama.cpp server、Open WebUI 等）
 import { store } from './store.js';
+import { NativeBridge, isNative } from './native.js';
 
 export function normalizeBase(u) {
   u = (u || '').trim().replace(/\/+$/, '').replace(/\/(chat\/completions|models)$/, '');
@@ -7,43 +8,60 @@ export function normalizeBase(u) {
   return u;
 }
 
-async function request(url, { method = 'GET', body, apiKey, timeout = 20000 } = {}) {
+// App 內走原生 NativeBridge（可信任自簽 HTTPS），瀏覽器預覽時走 fetch
+async function rawRequest(url, { method, headers, body, timeout, insecure }) {
+  if (isNative) {
+    const r = await NativeBridge.request({ url, method, headers, body, timeout, insecure: !!insecure });
+    return { status: r.status, text: r.data || '' };
+  }
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
-    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-    const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
-    const txt = await r.text();
-    let data; try { data = JSON.parse(txt); } catch { data = null; }
-    if (!r.ok) {
-      const msg = data?.error?.message || data?.error || data?.detail || txt.slice(0, 160) || `HTTP ${r.status}`;
-      const e = new Error(r.status === 401 || r.status === 403 ? `API Key 驗證失敗（${r.status}）` : `${r.status}：${msg}`);
-      e.status = r.status; throw e;
-    }
-    if (!data) throw new Error('回應不是 JSON，請確認網址是否為 API 端點');
-    return data;
-  } catch (e) {
-    if (e.name === 'AbortError') throw new Error('連線逾時');
-    const raw = String(e.message || e);
-    if (/SSLHandshake|CertPath|certificate|Trust anchor|SSL/i.test(raw)) throw new Error(`HTTPS 憑證不被信任（自簽憑證需先安裝到手機，或改用有效網域憑證）｜${raw.slice(0, 120)}`);
-    if (/plaintext|Cleartext|CLEARTEXT/i.test(raw)) throw new Error(`伺服器可能是 HTTP，請把網址改成 http://｜${raw.slice(0, 120)}`);
-    if (/timed? ?out|timeout/i.test(raw)) throw new Error(`連線逾時：Port 未開放或路由器未轉發｜${raw.slice(0, 120)}`);
-    if (/refused|ECONNREFUSED/i.test(raw)) throw new Error(`連線被拒：該 Port 沒有服務在監聽（llama-server 需加 --host 0.0.0.0）｜${raw.slice(0, 120)}`);
-    if (/Failed to fetch|NetworkError|Unable to resolve|connect|IOException/i.test(raw)) throw new Error(`無法連線，請確認網址與 Port｜${raw.slice(0, 160)}`);
-    throw e;
+    const r = await fetch(url, { method, headers, body, signal: ctrl.signal });
+    return { status: r.status, text: await r.text() };
   } finally { clearTimeout(t); }
 }
 
+function explain(raw) {
+  if (/packet header|plaintext|WRONG_VERSION|wrong version|SSLProtocol|Unrecognized SSL/i.test(raw)) return `伺服器不是 HTTPS（llama-server 預設為 HTTP），請改用 http:// 或在伺服器啟用 SSL`;
+  if (/CertPath|Trust anchor|certificate|Hostname .* not verified|SSLHandshake|SSLPeerUnverified/i.test(raw)) return `HTTPS 憑證不被信任：自架伺服器請開啟下方「信任自簽憑證」`;
+  if (/Cleartext|CLEARTEXT/i.test(raw)) return '系統封鎖 HTTP 連線，請更新 App';
+  if (/SocketTimeout|timed? ?out|timeout|AbortError/i.test(raw)) return '連線逾時：Port 未開放、防火牆阻擋或路由器未轉發';
+  if (/refused|ECONNREFUSED/i.test(raw)) return '連線被拒：該 Port 沒有服務在監聽（llama-server 需加 --host 0.0.0.0）';
+  if (/UnknownHost|Unable to resolve/i.test(raw)) return '找不到主機：請確認網址拼字';
+  if (/NoRouteToHost|unreachable/i.test(raw)) return '無法連到主機：在家請用區網 IP，外出才用公網 IP';
+  return '無法連線';
+}
+
+async function request(url, { method = 'GET', body, apiKey, timeout = 20000, insecure = false } = {}) {
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  let res;
+  try {
+    res = await rawRequest(url, { method, headers, body: body ? JSON.stringify(body) : undefined, timeout, insecure });
+  } catch (e) {
+    const raw = String(e?.message || e);
+    throw new Error(`${explain(raw)}｜${raw.slice(0, 140)}`);
+  }
+  let data; try { data = JSON.parse(res.text); } catch { data = null; }
+  if (res.status < 200 || res.status >= 300) {
+    const msg = data?.error?.message || data?.error || data?.detail || res.text.slice(0, 160) || `HTTP ${res.status}`;
+    const e = new Error(res.status === 401 || res.status === 403 ? `API Key 驗證失敗（${res.status}）` : `${res.status}：${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
+    e.status = res.status; throw e;
+  }
+  if (!data) throw new Error('回應不是 JSON，請確認網址是否為 API 端點');
+  return data;
+}
+
 // 第一步：探測 /models，自動嘗試補上 /v1
-export async function probeModels(baseUrl, apiKey) {
+export async function probeModels(baseUrl, apiKey, insecure = false) {
   const base = normalizeBase(baseUrl);
   if (!base) throw new Error('請輸入網址');
   const candidates = /\/v1$/.test(base) ? [base] : [base, base + '/v1'];
   let lastErr;
   for (const b of candidates) {
     try {
-      const j = await request(`${b}/models`, { apiKey, timeout: 10000 });
+      const j = await request(`${b}/models`, { apiKey, timeout: 10000, insecure });
       const models = (j.data || j.models || []).map((m) => m.id || m.name || m.model).filter(Boolean);
       return { base: b, models };
     } catch (e) {
@@ -55,10 +73,10 @@ export async function probeModels(baseUrl, apiKey) {
 }
 
 // 第二步：實際送一次 chat completion，確認模型可用
-export async function testChat(base, apiKey, model) {
+export async function testChat(base, apiKey, model, insecure = false) {
   const t0 = performance.now();
   const j = await request(`${base}/chat/completions`, {
-    method: 'POST', apiKey, timeout: 90000,
+    method: 'POST', apiKey, timeout: 90000, insecure,
     body: { model, messages: [{ role: 'user', content: '請只回覆「OK」' }], max_tokens: 16, temperature: 0, stream: false },
   });
   const content = j.choices?.[0]?.message?.content ?? '';
@@ -77,7 +95,7 @@ export async function chat(messages, { maxTokens = 2500 } = {}) {
   const a = store.get().ai;
   if (!aiReady()) throw new Error('尚未設定本地 AI，請到「設定」完成驗證');
   const j = await request(`${a.baseUrl}/chat/completions`, {
-    method: 'POST', apiKey: a.apiKey, timeout: 300000,
+    method: 'POST', apiKey: a.apiKey, timeout: 300000, insecure: !!a.insecure,
     body: { model: a.model, messages, temperature: Number(a.temperature) || 0.4, max_tokens: maxTokens, stream: false },
   });
   return stripThink(j.choices?.[0]?.message?.content || '（模型沒有回應內容）');

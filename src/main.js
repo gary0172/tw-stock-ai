@@ -8,6 +8,7 @@ import { stockView } from './views/stock.js';
 import { portfolioView } from './views/portfolio.js';
 import { advisorView } from './views/advisor.js';
 import { settingsView } from './views/settings.js';
+import { autoCheck } from './updater.js';
 
 applyTheme();
 
@@ -47,6 +48,7 @@ window.addEventListener('hashchange', route);
 // 切換主題時重繪目前頁面，讓圖表套用新配色
 onThemeChange(() => route());
 route();
+autoCheck();
 
 // 市場頁每 30 秒刷新（App 在前景時）
 setInterval(() => {

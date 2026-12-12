@@ -1,5 +1,7 @@
 name: Build Android APK
 
+# 推送 main：編譯並上傳 artifact（測試用）
+# 推送 v* 標籤（例如 v1.1）：編譯並發布 GitHub Release，App 內「檢查更新」會讀取最新 Release
 on:
   push:
     branches: [main]
@@ -25,36 +27,76 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Resolve version
+        run: |
+          V=$(node -p "require('./package.json').appVersion")
+          MAJ=${V%%.*}; MIN=${V#*.}
+          echo "VNAME=$V" >> $GITHUB_ENV
+          echo "VCODE=$((MAJ * 100 + MIN))" >> $GITHUB_ENV
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$V" ]]; then
+            echo "::error::標籤 $GITHUB_REF_NAME 與 package.json appVersion v$V 不一致"; exit 1
+          fi
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              echo "::error::尚未設定 KEYSTORE_B64 / KEYSTORE_PASS secrets（Settings → Secrets and variables → Actions）"; exit 1
+            fi
+            echo "::warning::尚未設定簽章 secrets，略過 APK 編譯"; echo "SIGN_OK=false" >> $GITHUB_ENV; exit 0
+          fi
+          echo "SIGN_OK=true" >> $GITHUB_ENV
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KS_PATH=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+
       - name: Install & build web
+        if: env.SIGN_OK == 'true'
         run: |
           npm ci
           npm run build
 
-      - name: Add Android platform
+      - name: Prepare Android project
+        if: env.SIGN_OK == 'true'
         run: |
           npx cap add android
-          # 允許連線區網 http 本地 AI（Ollama / LM Studio）
-          sed -i 's/<application/<application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml\/network_security_config"/' android/app/src/main/AndroidManifest.xml
+          M=android/app/src/main/AndroidManifest.xml
+          # 允許 HTTP、信任使用者 CA、允許安裝更新 APK
+          sed -i 's/<application/<application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml\/network_security_config"/' $M
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' $M
           mkdir -p android/app/src/main/res/xml
           cp android-res/network_security_config.xml android/app/src/main/res/xml/
+          # 自訂原生外掛（HTTPS 自簽憑證、App 更新）
+          JD=android/app/src/main/java/com/gary0172/twstockai
+          cp android-res/java/*.java $JD/
+          # 版本號：v1.1 → versionCode 101
+          sed -i "s/versionCode 1$/versionCode $VCODE/; s/versionName \"1.0\"/versionName \"$VNAME\"/" android/app/build.gradle
+          cat android-res/signing.gradle >> android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
           npx cap sync android
 
-      - name: Build debug APK
+      - name: Build release APK
+        if: env.SIGN_OK == 'true'
         working-directory: android
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../tw-stock-ai.apk
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../tw-stock-ai-v$VNAME.apk
 
       - uses: actions/upload-artifact@v4
+        if: env.SIGN_OK == 'true'
         with:
-          name: tw-stock-ai-apk
-          path: tw-stock-ai.apk
+          name: tw-stock-ai-v${{ env.VNAME }}
+          path: tw-stock-ai-v${{ env.VNAME }}.apk
 
-      - name: Publish release (latest)
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Latest build' }}
-          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
-          files: tw-stock-ai.apk
+          name: 台股 AI v${{ env.VNAME }}
+          body_path: release-notes.md
+          files: tw-stock-ai-v${{ env.VNAME }}.apk

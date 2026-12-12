@@ -1,2 +1,8 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { target: 'es2020', chunkSizeWarningLimit: 800 } });
+import pkg from './package.json' with { type: 'json' };
+
+export default defineConfig({
+  base: './',
+  define: { __APP_VERSION__: JSON.stringify(pkg.appVersion) },
+  build: { target: 'es2020', chunkSizeWarningLimit: 800 },
+});
