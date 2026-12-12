@@ -25,7 +25,12 @@ async function request(url, { method = 'GET', body, apiKey, timeout = 20000 } = 
     return data;
   } catch (e) {
     if (e.name === 'AbortError') throw new Error('連線逾時');
-    if (/Failed to fetch|NetworkError|Unable to resolve|ECONNREFUSED|connect/i.test(e.message)) throw new Error('無法連線：請確認網址、Port、手機與主機在同一網路，且服務允許區網連線');
+    const raw = String(e.message || e);
+    if (/SSLHandshake|CertPath|certificate|Trust anchor|SSL/i.test(raw)) throw new Error(`HTTPS 憑證不被信任（自簽憑證需先安裝到手機，或改用有效網域憑證）｜${raw.slice(0, 120)}`);
+    if (/plaintext|Cleartext|CLEARTEXT/i.test(raw)) throw new Error(`伺服器可能是 HTTP，請把網址改成 http://｜${raw.slice(0, 120)}`);
+    if (/timed? ?out|timeout/i.test(raw)) throw new Error(`連線逾時：Port 未開放或路由器未轉發｜${raw.slice(0, 120)}`);
+    if (/refused|ECONNREFUSED/i.test(raw)) throw new Error(`連線被拒：該 Port 沒有服務在監聽（llama-server 需加 --host 0.0.0.0）｜${raw.slice(0, 120)}`);
+    if (/Failed to fetch|NetworkError|Unable to resolve|connect|IOException/i.test(raw)) throw new Error(`無法連線，請確認網址與 Port｜${raw.slice(0, 160)}`);
     throw e;
   } finally { clearTimeout(t); }
 }

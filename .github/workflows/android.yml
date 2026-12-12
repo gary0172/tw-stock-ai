@@ -34,7 +34,9 @@ jobs:
         run: |
           npx cap add android
           # 允許連線區網 http 本地 AI（Ollama / LM Studio）
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml\/network_security_config"/' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/res/xml
+          cp android-res/network_security_config.xml android/app/src/main/res/xml/
           npx cap sync android
 
       - name: Build debug APK
